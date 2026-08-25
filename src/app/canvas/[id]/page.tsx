@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
+import { TutorPanel } from '@/components/chat/TutorPanel';
 
 // Dynamic import for Tldraw to prevent SSR window issues
 const TldrawCanvas = dynamic(
@@ -12,6 +13,7 @@ const TldrawCanvas = dynamic(
 export default function CanvasPage({ params }: { params: Promise<{ id: string }> }) {
   const [resolvedParams, setResolvedParams] = React.useState<{ id: string } | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [initialContextHint, setInitialContextHint] = useState<string | undefined>();
 
   React.useEffect(() => {
     params.then(setResolvedParams);
@@ -25,6 +27,11 @@ export default function CanvasPage({ params }: { params: Promise<{ id: string }>
     );
   }
 
+  const handleOpenChatWithContext = (context: { hint?: string }) => {
+    setInitialContextHint(context.hint);
+    setIsChatOpen(true);
+  };
+
   return (
     <div className="flex w-full h-screen overflow-hidden bg-slate-900">
       <div className="flex-1 relative h-full">
@@ -32,9 +39,17 @@ export default function CanvasPage({ params }: { params: Promise<{ id: string }>
           projectId={resolvedParams.id}
           isChatOpen={isChatOpen}
           onToggleChat={() => setIsChatOpen((prev) => !prev)}
-          onOpenChatWithContext={() => setIsChatOpen(true)}
+          onOpenChatWithContext={handleOpenChatWithContext}
         />
       </div>
+
+      {isChatOpen && (
+        <TutorPanel
+          isOpen={isChatOpen}
+          onClose={() => setIsChatOpen(false)}
+          initialContextHint={initialContextHint}
+        />
+      )}
     </div>
   );
 }
