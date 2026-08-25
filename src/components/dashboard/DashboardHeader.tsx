@@ -1,20 +1,20 @@
 'use client';
 
 import React from 'react';
-import { Plus, Search, Settings, Sparkles, BookOpen } from 'lucide-react';
+import Link from 'next/link';
+import { Plus, Search, Settings, Sparkles } from 'lucide-react';
 
 export interface DashboardHeaderProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onNewProject: () => void;
-  onOpenSettings: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   searchQuery,
   onSearchChange,
   onNewProject,
-  onOpenSettings,
 }) => {
   return (
     <header className="border-b border-slate-200/80 bg-white/80 backdrop-blur sticky top-0 z-20 px-6 py-4">
@@ -49,17 +49,17 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
         {/* Actions */}
         <div className="flex items-center gap-2.5">
-          <button
-            onClick={onOpenSettings}
+          <Link
+            href="/settings"
             className="p-2.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-2xl border border-slate-200 transition"
-            title="Ustawienia stylu AI i preferencji"
+            title="Przejdź do Ustawień"
           >
             <Settings className="w-4 h-4" />
-          </button>
+          </Link>
 
           <button
             onClick={onNewProject}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-2xl text-xs font-bold shadow-md shadow-blue-500/20 transition"
+            className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-2xl text-xs font-bold shadow-md shadow-blue-500/20 transition cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             <span>Nowa tablica</span>

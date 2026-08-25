@@ -6,15 +6,13 @@ import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { TemplateCarousel } from '@/components/dashboard/TemplateCarousel';
 import { ProjectGrid, ProjectItem } from '@/components/dashboard/ProjectGrid';
 import { OnboardingModal } from '@/components/onboarding/OnboardingModal';
-import { SettingsModal } from '@/components/dashboard/SettingsModal';
 import { MathTemplate } from '@/lib/templates/math-templates';
-import { ProjectsRepository, ProjectRecord } from '@/lib/db/projects-repository';
+import { ProjectsRepository } from '@/lib/db/projects-repository';
 import { createClient } from '@/lib/db/supabase-browser';
 
 export default function DashboardPage() {
   const router = useRouter();
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentUserId, setCurrentUserId] = useState<string>('guest-user');
   const [projects, setProjects] = useState<ProjectItem[]>([]);
@@ -97,28 +95,18 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Onboarding Modal */}
+      {/* Onboarding Modal (for first time visitors only) */}
       <OnboardingModal
         isOpen={isOnboardingOpen}
         onComplete={() => setIsOnboardingOpen(false)}
         onClose={() => setIsOnboardingOpen(false)}
       />
 
-      {/* Settings Modal */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => {
-          setIsSettingsOpen(false);
-          loadUserAndProjects();
-        }}
-      />
-
-      {/* Canva-Style Header */}
+      {/* Canva-Style Header with Link to /settings */}
       <DashboardHeader
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onNewProject={() => handleCreateNewProject()}
-        onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       {/* Main Dashboard Content */}

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Sparkles, MessageSquare, Download } from 'lucide-react';
+import { ArrowLeft, Sparkles, MessageSquare, Download, Settings } from 'lucide-react';
 
 export interface CanvasTopBarProps {
   title: string;
@@ -43,7 +43,7 @@ export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
       </div>
 
       {/* Center/Right section: Live AI Switch & Actions */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         {/* Toggle Live AI Mode */}
         <button
           onClick={onToggleLive}
@@ -71,6 +71,14 @@ export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
             <Download className="w-4 h-4" />
           </button>
         )}
+
+        <Link
+          href="/settings"
+          className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition"
+          title="Ustawienia"
+        >
+          <Settings className="w-4 h-4" />
+        </Link>
 
         {/* Toggle Chat Panel */}
         <button

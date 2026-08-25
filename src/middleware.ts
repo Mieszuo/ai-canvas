@@ -1,8 +1,12 @@
-import { type NextRequest } from 'next/server';
-import { updateSession } from './lib/db/supabase-middleware';
+import { type NextRequest, NextResponse } from 'next/server';
+import { updateSession } from '@/lib/db/supabase-middleware';
 
 export async function middleware(request: NextRequest) {
-  return await updateSession(request);
+  try {
+    return await updateSession(request);
+  } catch {
+    return NextResponse.next();
+  }
 }
 
 export const config = {
