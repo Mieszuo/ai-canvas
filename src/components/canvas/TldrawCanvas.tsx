@@ -39,6 +39,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   const [currentHint, setCurrentHint] = useState<string | undefined>();
   const [recognizedLatex, setRecognizedLatex] = useState<string | undefined>();
   const [markers, setMarkers] = useState<CanvasMarker[]>([]);
+  const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
 
   const editorRef = useRef<Editor | null>(null);
   const recentStepsRef = useRef<StepContext[]>([]);
@@ -123,7 +124,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       const latestShape = mathShapes[mathShapes.length - 1];
       let rawFormula = (latestShape.props as { text?: string }).text || '';
 
-      // If draw shape, generate formula identifier
+      // If freehand draw shape, generate formula identifier
       if (latestShape.type === 'draw' && !rawFormula) {
         rawFormula = `Krok rysunkowy #${allShapes.length}`;
       }
@@ -136,14 +137,16 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       const bounds = editor.getShapePageBounds(latestShape);
       const bbox = bounds
         ? { x: bounds.x, y: bounds.y, width: bounds.w, height: bounds.h }
-        : { x: 200, y: 200, width: 100, height: 40 };
+        : { x: 200, y: 200, width: 140, height: 40 };
 
       const prevStep =
         recentStepsRef.current.length > 0
           ? recentStepsRef.current[recentStepsRef.current.length - 1].latex
           : undefined;
 
-      // 1. Local Deterministic Check first (0 tokens)
+      setHudStatus('thinking');
+
+      // 1. Local Deterministic Check first (0 tokens) + Confidence Gating
       const evalResult = await sentryEvaluatorRef.current.evaluate({
         previousStep: prevStep,
         currentStep: rawFormula,
@@ -151,9 +154,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         bbox,
       });
 
-      setRecognizedLatex(
-        rawFormula.length < 30 && !rawFormula.includes('Krok rysunkowy') ? rawFormula : undefined
-      );
+      const displayFormula = rawFormula.length < 35 && !rawFormula.includes('Krok rysunkowy') ? rawFormula : undefined;
+      setRecognizedLatex(displayFormula);
 
       // Record step in educational state context
       const newStep: StepContext = {
@@ -175,18 +177,20 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         setHudStatus('hint');
         setCurrentHint(evalResult.shortHint);
 
-        if (evalResult.coordinates) {
-          const newMarker: CanvasMarker = {
-            id: `marker-${Date.now()}`,
-            x: evalResult.coordinates.x,
-            y: evalResult.coordinates.y,
-            type: 'hint',
-            label: 'Wskazówka AI',
-            tooltipText: evalResult.shortHint,
-            createdAt: Date.now(),
-          };
-          setMarkers((prev) => [...prev.slice(-2), newMarker]);
-        }
+        // Place on-canvas highlighter & callout speech bubble
+        const newMarker: CanvasMarker = {
+          id: `marker-${Date.now()}`,
+          x: bbox.x,
+          y: bbox.y,
+          bbox,
+          formula: displayFormula,
+          type: 'hint',
+          label: 'Wskazówka AI',
+          errorTitle: 'Potknięcie w obliczeniach',
+          tooltipText: evalResult.shortHint,
+          createdAt: Date.now(),
+        };
+        setMarkers([newMarker]);
       } else {
         setHudStatus('ok');
         setCurrentHint(undefined);
@@ -202,9 +206,11 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   const handleMount = useCallback(
     (editor: Editor) => {
       editorRef.current = editor;
+      setEditorInstance(editor);
 
       // Subscribe to editor shape changes
       editor.store.listen(() => {
+        setHudStatus('typing');
         debouncedTrigger();
       });
     },
@@ -217,7 +223,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
 
   const handleMarkerClick = (marker: CanvasMarker) => {
     if (onOpenChatWithContext) {
-      onOpenChatWithContext({ hint: marker.tooltipText });
+      onOpenChatWithContext({ hint: marker.tooltipText, lastLatex: marker.formula });
     }
   };
 
@@ -239,7 +245,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           onMount={handleMount}
         />
 
-        {/* Live HUD as a Dynamic Island at top-center of the canvas (above all tldraw bottom toolbars) */}
+        {/* Live HUD as a Dynamic Island at top-center of the canvas */}
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20">
           <LiveHUD
             status={hudStatus}
@@ -254,9 +260,10 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           />
         </div>
 
-        {/* On-canvas Marker Badges */}
+        {/* On-canvas Marker Badges with Glowing Bounding Box & Speech Callouts */}
         <CanvasBadgeOverlay
           markers={markers}
+          editor={editorInstance}
           onDismissMarker={handleDismissMarker}
           onMarkerClick={handleMarkerClick}
         />
