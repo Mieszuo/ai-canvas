@@ -41,7 +41,7 @@ ZASADY PEDAGOGICZNE:
     }
 
     const result = streamText({
-      model: openrouter(DEFAULT_TUTOR_MODEL),
+      model: openrouter.chat(DEFAULT_TUTOR_MODEL),
       system: styleInstruction,
       messages,
       temperature: 0.4,

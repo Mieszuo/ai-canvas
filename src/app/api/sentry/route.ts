@@ -26,7 +26,7 @@ Krok aktualny: "${currentStep}"
 `;
 
     const result = await generateText({
-      model: openrouter(DEFAULT_SENTRY_MODEL),
+      model: openrouter.chat(DEFAULT_SENTRY_MODEL),
       system: systemPrompt,
       prompt: userPrompt,
       temperature: 0.1,
