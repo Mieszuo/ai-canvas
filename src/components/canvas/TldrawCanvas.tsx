@@ -1,0 +1,189 @@
+'use client';
+
+import React, { useState, useRef, useCallback } from 'react';
+import { Tldraw, Editor } from '@tldraw/tldraw';
+import { LiveHUD, HUDStatus } from './LiveHUD';
+import { CanvasBadgeOverlay } from './CanvasBadgeOverlay';
+import { CanvasTopBar } from './CanvasTopBar';
+import { useStrokeDebounce } from '../../hooks/use-stroke-debounce';
+import { SentryEvaluator } from '../../lib/ai/sentry-evaluator';
+import { MockAIModel } from '../../lib/ai/mock-model';
+import type { CanvasMarker } from '../../lib/types/canvas';
+import type { StepContext } from '../../lib/types/education';
+import type { StudentMemory } from '../../lib/types/memory';
+
+export interface TldrawCanvasProps {
+  projectId: string;
+  initialTitle?: string;
+  cachedMemories?: StudentMemory[];
+  onOpenChatWithContext?: (context: { lastLatex?: string; hint?: string }) => void;
+  isChatOpen: boolean;
+  onToggleChat: () => void;
+}
+
+export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
+  projectId,
+  initialTitle = 'Równania i obliczenia',
+  cachedMemories = [],
+  onOpenChatWithContext,
+  isChatOpen,
+  onToggleChat,
+}) => {
+  const [title] = useState(initialTitle);
+  const [isLiveActive, setIsLiveActive] = useState(true);
+  const [hudStatus, setHudStatus] = useState<HUDStatus>('idle');
+  const [currentHint, setCurrentHint] = useState<string | undefined>();
+  const [markers, setMarkers] = useState<CanvasMarker[]>([]);
+
+  const editorRef = useRef<Editor | null>(null);
+  const recentStepsRef = useRef<StepContext[]>([]);
+  const sentryEvaluatorRef = useRef<SentryEvaluator>(
+    new SentryEvaluator(new MockAIModel())
+  );
+
+  // Sentry Trigger Function (Executed after debounce)
+  const handleCanvasActivity = useCallback(async () => {
+    if (!isLiveActive || !editorRef.current) return;
+
+    setHudStatus('analyzing');
+
+    try {
+      const editor = editorRef.current;
+      const allShapes = editor.getCurrentPageShapes();
+
+      // Find recently updated text or geo shapes with math content
+      const textShapes = allShapes.filter(
+        (s) => s.type === 'text' || s.type === 'geo' || s.type === 'note'
+      );
+
+      if (textShapes.length === 0) {
+        setHudStatus('idle');
+        return;
+      }
+
+      // Sort by shape position or latest
+      const latestShape = textShapes[textShapes.length - 1];
+      const rawText = (latestShape.props as { text?: string }).text || '';
+
+      if (!rawText.trim()) {
+        setHudStatus('idle');
+        return;
+      }
+
+      const bounds = editor.getShapePageBounds(latestShape);
+      const bbox = bounds
+        ? { x: bounds.x, y: bounds.y, width: bounds.w, height: bounds.h }
+        : { x: 200, y: 200, width: 100, height: 40 };
+
+      const prevStep =
+        recentStepsRef.current.length > 0
+          ? recentStepsRef.current[recentStepsRef.current.length - 1].latex
+          : undefined;
+
+      const evalResult = await sentryEvaluatorRef.current.evaluate({
+        previousStep: prevStep,
+        currentStep: rawText,
+        cachedMemories,
+        bbox,
+      });
+
+      // Record step in educational state context
+      const newStep: StepContext = {
+        id: `step-${Date.now()}`,
+        timestamp: Date.now(),
+        latex: rawText,
+        textContent: rawText,
+        bbox,
+        confidence: evalResult.confidence,
+      };
+      recentStepsRef.current = [...recentStepsRef.current.slice(-9), newStep];
+
+      if (evalResult.hasError && evalResult.shortHint) {
+        setHudStatus('hint');
+        setCurrentHint(evalResult.shortHint);
+
+        if (evalResult.coordinates) {
+          const newMarker: CanvasMarker = {
+            id: `marker-${Date.now()}`,
+            x: evalResult.coordinates.x,
+            y: evalResult.coordinates.y,
+            type: 'hint',
+            label: 'Wskazówka AI',
+            tooltipText: evalResult.shortHint,
+            createdAt: Date.now(),
+          };
+          setMarkers((prev) => [...prev.slice(-2), newMarker]);
+        }
+      } else {
+        setHudStatus('ok');
+        setCurrentHint(undefined);
+      }
+    } catch {
+      setHudStatus('idle');
+    }
+  }, [isLiveActive, cachedMemories]);
+
+  // Debounced trigger for canvas changes (1200ms)
+  const { trigger: debouncedTrigger } = useStrokeDebounce(handleCanvasActivity, 1200);
+
+  const handleMount = useCallback(
+    (editor: Editor) => {
+      editorRef.current = editor;
+
+      // Subscribe to editor shape changes
+      editor.store.listen(() => {
+        debouncedTrigger();
+      });
+    },
+    [debouncedTrigger]
+  );
+
+  const handleDismissMarker = (id: string) => {
+    setMarkers((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const handleMarkerClick = (marker: CanvasMarker) => {
+    if (onOpenChatWithContext) {
+      onOpenChatWithContext({ hint: marker.tooltipText });
+    }
+  };
+
+  return (
+    <div className="flex flex-col w-full h-screen bg-white relative overflow-hidden">
+      {/* Top Bar */}
+      <CanvasTopBar
+        title={title}
+        isLiveActive={isLiveActive}
+        onToggleLive={() => setIsLiveActive((prev) => !prev)}
+        isChatOpen={isChatOpen}
+        onToggleChat={onToggleChat}
+      />
+
+      {/* Main Workspace with tldraw & Live overlays */}
+      <div className="flex-1 relative w-full h-full">
+        <Tldraw onMount={handleMount} />
+
+        {/* Live HUD at bottom-center of the canvas */}
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20">
+          <LiveHUD
+            status={hudStatus}
+            hintText={currentHint}
+            isLiveActive={isLiveActive}
+            onOpenChat={() => {
+              if (onOpenChatWithContext) {
+                onOpenChatWithContext({ hint: currentHint });
+              }
+            }}
+          />
+        </div>
+
+        {/* On-canvas Marker Badges */}
+        <CanvasBadgeOverlay
+          markers={markers}
+          onDismissMarker={handleDismissMarker}
+          onMarkerClick={handleMarkerClick}
+        />
+      </div>
+    </div>
+  );
+};

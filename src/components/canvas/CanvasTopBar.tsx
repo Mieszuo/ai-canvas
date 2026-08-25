@@ -1,0 +1,90 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Sparkles, MessageSquare, Download } from 'lucide-react';
+
+export interface CanvasTopBarProps {
+  title: string;
+  isLiveActive: boolean;
+  onToggleLive: () => void;
+  isChatOpen: boolean;
+  onToggleChat: () => void;
+  onExportPng?: () => void;
+}
+
+export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
+  title,
+  isLiveActive,
+  onToggleLive,
+  isChatOpen,
+  onToggleChat,
+  onExportPng,
+}) => {
+  return (
+    <header className="h-14 border-b border-slate-200 bg-white/95 backdrop-blur px-4 flex items-center justify-between z-30 select-none">
+      {/* Left section: Back and Title */}
+      <div className="flex items-center gap-3">
+        <Link
+          href="/"
+          className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 transition"
+          title="Powrót do strony głównej"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </Link>
+        <div>
+          <h1 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+            {title}
+            <span className="text-[11px] font-normal text-slate-400 border border-slate-200 px-1.5 py-0.5 rounded">
+              Matematyka
+            </span>
+          </h1>
+        </div>
+      </div>
+
+      {/* Center/Right section: Live AI Switch & Actions */}
+      <div className="flex items-center gap-3">
+        {/* Toggle Live AI Mode */}
+        <button
+          onClick={onToggleLive}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${
+            isLiveActive
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 shadow-sm'
+              : 'bg-slate-100 border-slate-200 text-slate-500 hover:bg-slate-200'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              isLiveActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+            }`}
+          />
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Live AI: {isLiveActive ? 'Włączone' : 'Wyłączone'}</span>
+        </button>
+
+        {onExportPng && (
+          <button
+            onClick={onExportPng}
+            className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition"
+            title="Eksportuj jako PNG"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* Toggle Chat Panel */}
+        <button
+          onClick={onToggleChat}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+            isChatOpen
+              ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>Mentor AI</span>
+        </button>
+      </div>
+    </header>
+  );
+};
