@@ -4,8 +4,10 @@ import type { StepContext } from './education';
 
 export interface SentryResult {
   hasError: boolean;
+  isQuestion?: boolean;
   severity?: 'hint' | 'warning' | 'error';
   shortHint?: string;
+  thoughtfulResponse?: string;
   confidence: number;
   coordinates?: { x: number; y: number };
   errorConcept?: string;

@@ -130,6 +130,11 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       const latestShape = mathShapes[mathShapes.length - 1];
       let rawFormula = (latestShape.props as { text?: string }).text || '';
 
+      const customApiKey =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('ai_canvas_openrouter_key') || undefined
+          : undefined;
+
       // If freehand draw shape without text, recognize math via SVG / Vision OCR
       if (latestShape.type === 'draw' && !rawFormula) {
         setHudStatus('thinking');
@@ -140,11 +145,6 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           if (svgResult?.svg) {
             const svgString = new XMLSerializer().serializeToString(svgResult.svg);
             const svgBase64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
-
-            const customApiKey =
-              typeof window !== 'undefined'
-                ? localStorage.getItem('ai_canvas_openrouter_key') || undefined
-                : undefined;
 
             const res = await fetch('/api/recognize-latex', {
               method: 'POST',
@@ -177,24 +177,70 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           ? recentStepsRef.current[recentStepsRef.current.length - 1].latex
           : undefined;
 
-      // Check if expression is incomplete (e.g. "7 + 8 =")
-      const arith = parseArithmeticEquation(rawFormula);
-      if (arith && arith.isIncomplete) {
-        setRecognizedLatex(rawFormula);
-        setHudStatus('idle');
-        setCurrentHint(undefined);
-        return;
-      }
+      // Detect if user wrote a question or inquiry (e.g. "?", "Ile to", "Jak", "Co to", "A1")
+      const isQuestionOrInquiry =
+        rawFormula.includes('?') ||
+        /^(ile|jak|co|czy|wyjaśnij|oblicz|pomóż)\b/i.test(rawFormula.trim());
 
       setHudStatus('thinking');
 
-      // Local Deterministic Check first (0 tokens) + Confidence Gating
-      const evalResult = await sentryEvaluatorRef.current.evaluate({
-        previousStep: prevStep,
-        currentStep: rawFormula,
-        cachedMemories,
-        bbox,
-      });
+      let evalResult: {
+        hasError: boolean;
+        isQuestion?: boolean;
+        shortHint?: string;
+        thoughtfulResponse?: string;
+        confidence: number;
+      };
+
+      if (isQuestionOrInquiry) {
+        // Consult OpenRouter Live Sentry & Mentor for thoughtful on-canvas explanation
+        try {
+          const res = await fetch('/api/sentry', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              previousStep: prevStep,
+              currentStep: rawFormula,
+              cachedMemories,
+              customApiKey,
+            }),
+          });
+          const data = await res.json();
+          evalResult = {
+            hasError: false,
+            isQuestion: true,
+            shortHint: data.shortHint || 'Odpowiedź na tablicy',
+            thoughtfulResponse: data.thoughtfulResponse || `Odpowiedź na Twoje pytanie "${rawFormula}".`,
+            confidence: data.confidence || 0.95,
+          };
+        } catch {
+          evalResult = {
+            hasError: false,
+            isQuestion: true,
+            shortHint: 'Odpowiedź na tablicy',
+            thoughtfulResponse: `Przeanalizowałem Twój zapis: "${rawFormula}". W czym mogę Ci jeszcze pomóc?`,
+            confidence: 0.9,
+          };
+        }
+      } else {
+        // Deterministic algebraic/arithmetic check
+        const detResult = await sentryEvaluatorRef.current.evaluate({
+          previousStep: prevStep,
+          currentStep: rawFormula,
+          cachedMemories,
+          bbox,
+        });
+
+        evalResult = {
+          hasError: detResult.hasError,
+          isQuestion: false,
+          shortHint: detResult.shortHint,
+          thoughtfulResponse: detResult.shortHint
+            ? `Wskazówka do kroku: ${detResult.shortHint}\nZwróć uwagę na relację między $${prevStep || ''}$ a $${rawFormula}$.`
+            : undefined,
+          confidence: detResult.confidence,
+        };
+      }
 
       const displayFormula = rawFormula.length < 35 ? rawFormula : undefined;
       setRecognizedLatex(displayFormula);
@@ -215,11 +261,31 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         onRecentStepsChange(updatedSteps);
       }
 
-      if (evalResult.hasError && evalResult.shortHint) {
+      if (evalResult.isQuestion && evalResult.thoughtfulResponse) {
+        // Place on-canvas Thoughtful Mentor Answer Card
+        setHudStatus('idle');
+        setCurrentHint(evalResult.shortHint);
+
+        const newMarker: CanvasMarker = {
+          id: `answer-${Date.now()}`,
+          x: bbox.x,
+          y: bbox.y,
+          bbox,
+          formula: displayFormula,
+          type: 'answer',
+          isQuestion: true,
+          label: 'Odpowiedź Mentora AI',
+          errorTitle: 'Odpowiedź Mentora AI',
+          tooltipText: evalResult.shortHint || 'Odpowiedź Mentora',
+          thoughtfulResponse: evalResult.thoughtfulResponse,
+          createdAt: Date.now(),
+        };
+        setMarkers([newMarker]);
+      } else if (evalResult.hasError && evalResult.shortHint) {
+        // Place on-canvas Error Highlighter & Speech Callout
         setHudStatus('hint');
         setCurrentHint(evalResult.shortHint);
 
-        // Place on-canvas highlighter & callout speech bubble
         const newMarker: CanvasMarker = {
           id: `marker-${Date.now()}`,
           x: bbox.x,
@@ -228,8 +294,9 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           formula: displayFormula,
           type: 'hint',
           label: 'Wskazówka AI',
-          errorTitle: 'Błąd w obliczeniach',
+          errorTitle: 'Potknięcie w obliczeniach',
           tooltipText: evalResult.shortHint,
+          thoughtfulResponse: evalResult.thoughtfulResponse,
           createdAt: Date.now(),
         };
         setMarkers([newMarker]);
@@ -241,7 +308,6 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     } catch {
       setHudStatus('idle');
     } finally {
-      // Release evaluation lock after short buffer
       setTimeout(() => {
         isEvaluatingRef.current = false;
       }, 400);
@@ -256,9 +322,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       editorRef.current = editor;
       setEditorInstance(editor);
 
-      // Subscribe to user shape changes only (ignoring system events and active evaluation lock)
+      // Subscribe to user shape changes only
       editor.store.listen((entry) => {
-        // Only react to actual user additions or edits
         if (entry.source === 'user' && !isEvaluatingRef.current) {
           setHudStatus('typing');
           debouncedTrigger();
@@ -274,7 +339,10 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
 
   const handleMarkerClick = (marker: CanvasMarker) => {
     if (onOpenChatWithContext) {
-      onOpenChatWithContext({ hint: marker.tooltipText, lastLatex: marker.formula });
+      onOpenChatWithContext({
+        hint: marker.thoughtfulResponse || marker.tooltipText,
+        lastLatex: marker.formula,
+      });
     }
   };
 
@@ -311,7 +379,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           />
         </div>
 
-        {/* On-canvas Marker Badges with Glowing Bounding Box & Speech Callouts */}
+        {/* On-canvas Marker Badges with Glowing Bounding Box & Rich Speech Callouts */}
         <CanvasBadgeOverlay
           markers={markers}
           editor={editorInstance}

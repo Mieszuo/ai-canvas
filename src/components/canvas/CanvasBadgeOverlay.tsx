@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import type { Editor } from '@tldraw/tldraw';
-import { Lightbulb, MessageSquare, X, AlertTriangle } from 'lucide-react';
+import { Bot, Lightbulb, MessageSquare, StickyNote, X, Sparkles } from 'lucide-react';
 import { KatexRenderer } from '../chat/KatexRenderer';
 import type { CanvasMarker } from '../../lib/types/canvas';
 
@@ -36,45 +36,87 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
 
   const zoom = editor.getZoomLevel();
 
+  const handleCreateStickyNote = (marker: CanvasMarker) => {
+    if (!editor) return;
+    try {
+      const noteText = marker.thoughtfulResponse || marker.tooltipText;
+      const noteX = marker.x + (marker.bbox?.width || 100) + 30;
+      const noteY = marker.y;
+
+      editor.createShape({
+        type: 'text',
+        x: noteX,
+        y: noteY,
+        props: {
+          text: `🤖 Mentor AI:\n${noteText}`,
+        },
+      } as any);
+
+      onDismissMarker(marker.id);
+    } catch {
+      // Ignored
+    }
+  };
+
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden z-20 select-none">
       {markers.map((marker) => {
         // Convert page coordinates to screen coordinates
         const screenPos = editor.pageToScreen({ x: marker.x, y: marker.y });
-        const bboxWidth = (marker.bbox?.width || 120) * zoom;
-        const bboxHeight = (marker.bbox?.height || 40) * zoom;
+        const bboxWidth = (marker.bbox?.width || 140) * zoom;
+        const bboxHeight = (marker.bbox?.height || 50) * zoom;
+
+        const isAnswer = marker.type === 'answer' || marker.isQuestion;
 
         return (
           <React.Fragment key={marker.id}>
-            {/* 1. Glowing Highlighting Bounding Box around the calculation */}
+            {/* 1. Glowing Highlighting Bounding Box around the calculation or question */}
             {marker.bbox && (
               <div
                 style={{
                   left: `${screenPos.x}px`,
                   top: `${screenPos.y}px`,
-                  width: `${Math.max(bboxWidth, 80)}px`,
-                  height: `${Math.max(bboxHeight, 35)}px`,
+                  width: `${Math.max(bboxWidth, 90)}px`,
+                  height: `${Math.max(bboxHeight, 40)}px`,
                 }}
-                className="absolute pointer-events-auto rounded-xl border-2 border-amber-500 bg-amber-500/15 shadow-lg ring-4 ring-amber-400/25 animate-pulse transition-all"
+                className={`absolute pointer-events-auto rounded-xl border-2 shadow-lg transition-all ${
+                  isAnswer
+                    ? 'border-blue-500 bg-blue-500/10 ring-4 ring-blue-400/20'
+                    : 'border-amber-500 bg-amber-500/15 ring-4 ring-amber-400/25 animate-pulse'
+                }`}
               />
             )}
 
-            {/* 2. Connected Speech Callout Bubble pointing directly to the calculation */}
+            {/* 2. Rich On-Canvas Speech Card / Mentor Note */}
             <div
               style={{
                 left: `${screenPos.x + bboxWidth / 2}px`,
-                top: `${screenPos.y + bboxHeight + 12}px`,
+                top: `${screenPos.y + bboxHeight + 14}px`,
               }}
-              className="absolute -translate-x-1/2 pointer-events-auto max-w-xs w-72 bg-slate-900/95 backdrop-blur text-white rounded-2xl p-3.5 shadow-2xl border border-amber-500/40 animate-in fade-in zoom-in-95 duration-200"
+              className="absolute -translate-x-1/2 pointer-events-auto max-w-sm w-84 md:w-92 bg-slate-900/95 backdrop-blur text-white rounded-2xl p-4 shadow-2xl border border-slate-700/80 animate-in fade-in zoom-in-95 duration-200"
             >
               {/* Arrow pointing up to the highlighted formula */}
-              <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-slate-900 rotate-45 border-t border-l border-amber-500/40" />
+              <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-slate-900 rotate-45 border-t border-l border-slate-700/80" />
 
-              {/* Callout Header */}
-              <div className="flex items-center justify-between gap-2 mb-1.5 relative z-10">
-                <div className="flex items-center gap-1.5 text-amber-400 font-bold text-xs">
-                  <Lightbulb className="w-4 h-4 shrink-0 text-amber-400" />
-                  <span>{marker.errorTitle || marker.label || 'Wskazówka AI'}</span>
+              {/* Card Header */}
+              <div className="flex items-center justify-between gap-2 mb-2 relative z-10">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`p-1.5 rounded-lg ${
+                      isAnswer ? 'bg-blue-600 text-white' : 'bg-amber-500 text-amber-950'
+                    }`}
+                  >
+                    {isAnswer ? <Bot className="w-3.5 h-3.5" /> : <Lightbulb className="w-3.5 h-3.5" />}
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-100">
+                      {marker.errorTitle || (isAnswer ? 'Odpowiedź Mentora AI' : 'Wskazówka AI')}
+                    </h4>
+                    <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                      <Sparkles className="w-2.5 h-2.5 text-blue-400" />
+                      Wyjaśnienie toku myślenia
+                    </span>
+                  </div>
                 </div>
                 <button
                   onClick={(e) => {
@@ -88,26 +130,30 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
                 </button>
               </div>
 
-              {/* Formula & Hint Body */}
-              <div className="text-xs text-slate-200 leading-relaxed space-y-1 relative z-10">
-                <p className="text-slate-300 font-medium">
-                  {marker.tooltipText}
-                </p>
-                {marker.formula && (
-                  <div className="p-1.5 bg-slate-800/80 rounded-lg text-emerald-300 font-mono text-[11px] text-center border border-slate-700">
-                    <KatexRenderer content={`$${marker.formula}$`} />
-                  </div>
-                )}
+              {/* Thoughtful, longer response text with KaTeX */}
+              <div className="text-xs text-slate-200 leading-relaxed space-y-2 relative z-10 py-1 max-h-48 overflow-y-auto">
+                <KatexRenderer
+                  content={marker.thoughtfulResponse || marker.tooltipText}
+                />
               </div>
 
-              {/* Action Button: Discuss with Tutor */}
-              <div className="mt-2.5 pt-2 border-t border-slate-800 flex justify-end relative z-10">
+              {/* Card Action Buttons */}
+              <div className="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2 relative z-10">
+                <button
+                  onClick={() => handleCreateStickyNote(marker)}
+                  className="flex items-center gap-1 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] rounded-xl transition cursor-pointer"
+                  title="Zapisz jako żółtą karteczkę na tablicy"
+                >
+                  <StickyNote className="w-3 h-3 text-amber-400" />
+                  <span>Wstaw notatkę</span>
+                </button>
+
                 <button
                   onClick={() => onMarkerClick(marker)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-[11px] rounded-xl transition shadow-md cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-[11px] rounded-xl transition shadow-md cursor-pointer"
                 >
                   <MessageSquare className="w-3 h-3" />
-                  <span>Omów z Mentorem AI →</span>
+                  <span>Kontynuuj na czacie →</span>
                 </button>
               </div>
             </div>

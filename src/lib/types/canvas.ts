@@ -32,10 +32,12 @@ export interface CanvasMarker {
   y: number;
   bbox?: BoundingBox;
   formula?: string;
-  type: 'hint' | 'warning' | 'error' | 'success';
+  type: 'hint' | 'warning' | 'error' | 'success' | 'answer';
   label?: string;
   errorTitle?: string;
   tooltipText: string;
+  thoughtfulResponse?: string;
+  isQuestion?: boolean;
   stepId?: string;
   createdAt: number;
 }
