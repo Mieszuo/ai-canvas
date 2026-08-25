@@ -38,6 +38,7 @@ export interface AttachedFile {
 export interface TutorPanelProps {
   isOpen: boolean;
   onClose: () => void;
+  projectId?: string;
   taskGoal?: string;
   onSetTaskGoal?: (goal: string) => void;
   recentSteps?: StepContext[];
@@ -48,6 +49,7 @@ export interface TutorPanelProps {
 export const TutorPanel: React.FC<TutorPanelProps> = ({
   isOpen,
   onClose,
+  projectId,
   taskGoal,
   onSetTaskGoal,
   recentSteps = [],
@@ -73,6 +75,28 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Load chat history for this specific board on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined' && projectId) {
+      const savedHistory = localStorage.getItem(`ai_canvas_chat_history_${projectId}`);
+      if (savedHistory) {
+        try {
+          const parsed = JSON.parse(savedHistory);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setMessages(parsed);
+          }
+        } catch {}
+      }
+    }
+  }, [projectId]);
+
+  // Save chat history for this board on message change
+  useEffect(() => {
+    if (typeof window !== 'undefined' && projectId && messages.length > 1) {
+      localStorage.setItem(`ai_canvas_chat_history_${projectId}`, JSON.stringify(messages));
+    }
+  }, [messages, projectId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

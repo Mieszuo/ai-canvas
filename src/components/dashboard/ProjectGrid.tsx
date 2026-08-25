@@ -1,27 +1,45 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { Folder, Clock, MoreVertical, Plus, Trash2 } from 'lucide-react';
+import { Folder, Clock, MoreVertical, Plus, Trash2, Edit2, Check, X } from 'lucide-react';
 
 export interface ProjectItem {
   id: string;
   title: string;
   category: string;
   updatedAt: string;
+  thumbnailUrl?: string;
 }
 
 export interface ProjectGridProps {
   projects: ProjectItem[];
   onDeleteProject: (id: string) => void;
+  onRenameProject?: (id: string, newTitle: string) => void;
   onNewProject: () => void;
 }
 
 export const ProjectGrid: React.FC<ProjectGridProps> = ({
   projects,
   onDeleteProject,
+  onRenameProject,
   onNewProject,
 }) => {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+
+  const handleStartRename = (proj: ProjectItem) => {
+    setEditingId(proj.id);
+    setEditTitle(proj.title);
+  };
+
+  const handleSaveRename = (id: string) => {
+    if (editTitle.trim() && onRenameProject) {
+      onRenameProject(id, editTitle.trim());
+    }
+    setEditingId(null);
+  };
+
   return (
     <section className="space-y-3 pt-4">
       <div className="flex items-center justify-between">
@@ -29,11 +47,11 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           <Folder className="w-4 h-4 text-blue-600" />
           <h2 className="text-sm font-bold text-slate-800">Twoje tablice robocze</h2>
         </div>
-        <span className="text-xs text-slate-400">Łącznie: {projects.length}</span>
+        <span className="text-xs text-slate-400 font-semibold">Łącznie: {projects.length}</span>
       </div>
 
       {projects.length === 0 ? (
-        <div className="p-12 text-center bg-white rounded-3xl border border-dashed border-slate-200">
+        <div className="p-12 text-center bg-white rounded-3xl border border-dashed border-slate-200 shadow-2xs">
           <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
             <Folder className="w-6 h-6" />
           </div>
@@ -43,7 +61,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           </p>
           <button
             onClick={onNewProject}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-sm"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-sm cursor-pointer"
           >
             Stwórz nową tablicę
           </button>
@@ -53,32 +71,98 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           {projects.map((proj) => (
             <div
               key={proj.id}
-              className="group relative bg-white rounded-2xl border border-slate-200/80 hover:border-blue-400 hover:shadow-md transition flex flex-col justify-between p-4"
+              className="group relative bg-white rounded-2xl border border-slate-200/90 hover:border-blue-400 hover:shadow-lg transition-all flex flex-col justify-between p-3.5"
             >
               <Link href={`/canvas/${proj.id}`} className="block flex-1">
-                <div className="w-full h-24 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-300 group-hover:text-blue-500 group-hover:bg-blue-50/50 transition mb-3">
-                  <Folder className="w-8 h-8" />
+                {/* Visual Thumbnail Preview Container */}
+                <div className="w-full h-28 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden mb-3 group-hover:border-blue-200 transition-colors relative">
+                  {proj.thumbnailUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={proj.thumbnailUrl}
+                      alt={proj.title}
+                      className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform"
+                    />
+                  ) : (
+                    <div className="text-slate-300 group-hover:text-blue-500 group-hover:scale-110 transition flex flex-col items-center gap-1">
+                      <Folder className="w-9 h-9" />
+                      <span className="text-[10px] text-slate-400 font-medium">Otwórz tablicę</span>
+                    </div>
+                  )}
                 </div>
-                <h3 className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition truncate mb-1">
-                  {proj.title}
-                </h3>
+
+                {/* Title and date */}
+                {editingId === proj.id ? (
+                  <div
+                    className="flex items-center gap-1 mb-1.5"
+                    onClick={(e) => e.preventDefault()}
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSaveRename(proj.id);
+                        if (e.key === 'Escape') setEditingId(null);
+                      }}
+                      className="text-xs font-bold px-2 py-0.5 border border-blue-400 rounded-lg focus:outline-none w-full"
+                    />
+                    <button
+                      onClick={() => handleSaveRename(proj.id)}
+                      className="p-1 text-white bg-blue-600 hover:bg-blue-700 rounded-md"
+                      title="Zapisz"
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={() => setEditingId(null)}
+                      className="p-1 text-slate-400 hover:text-slate-700 rounded-md"
+                      title="Anuluj"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between gap-1 mb-1">
+                    <h3 className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition truncate flex-1">
+                      {proj.title}
+                    </h3>
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleStartRename(proj);
+                      }}
+                      className="p-1 text-slate-300 hover:text-slate-600 hover:bg-slate-100 rounded-md transition opacity-0 group-hover:opacity-100"
+                      title="Zmień nazwę"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+
                 <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                   <Clock className="w-3 h-3" />
                   <span>{proj.updatedAt}</span>
                 </div>
               </Link>
 
-              <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-[10px] text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
+              {/* Card Footer */}
+              <div className="pt-2.5 mt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
                   {proj.category}
                 </span>
                 <button
                   onClick={(e) => {
                     e.preventDefault();
-                    onDeleteProject(proj.id);
+                    e.stopPropagation();
+                    if (confirm(`Czy na pewno chcesz usunąć tablicę "${proj.title}"?`)) {
+                      onDeleteProject(proj.id);
+                    }
                   }}
-                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                  title="Usuń projekt"
+                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                  title="Usuń tablicę"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

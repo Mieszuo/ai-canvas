@@ -89,6 +89,7 @@ export default function CanvasPage({ params }: { params: Promise<{ id: string }>
       {isChatOpen && (
         <TutorPanel
           isOpen={isChatOpen}
+          projectId={resolvedParams.id}
           onClose={() => {
             setIsChatOpen(false);
             if (typeof window !== 'undefined') {

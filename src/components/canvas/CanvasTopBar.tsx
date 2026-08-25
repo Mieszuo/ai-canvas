@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Sparkles, MessageSquare, Download, Settings, Target } from 'lucide-react';
+import { ArrowLeft, Sparkles, MessageSquare, Download, Settings, Target, Edit2, Check } from 'lucide-react';
 
 export interface CanvasTopBarProps {
   title: string;
+  onRenameTitle?: (newTitle: string) => void;
   taskGoal?: string;
   onSetTaskGoal?: (goal: string) => void;
   isLiveActive: boolean;
@@ -17,6 +18,7 @@ export interface CanvasTopBarProps {
 
 export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
   title,
+  onRenameTitle,
   taskGoal,
   isLiveActive,
   onToggleLive,
@@ -24,15 +26,25 @@ export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
   onToggleChat,
   onExportPng,
 }) => {
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleInput, setTitleInput] = useState(title);
+
   const handleOpenChatForGoal = () => {
     if (!isChatOpen) {
       onToggleChat();
     }
   };
 
+  const handleSaveTitle = () => {
+    setIsEditingTitle(false);
+    if (onRenameTitle && titleInput.trim()) {
+      onRenameTitle(titleInput.trim());
+    }
+  };
+
   return (
     <header className="h-14 border-b border-slate-200 bg-white/95 backdrop-blur px-4 flex items-center justify-between z-30 select-none">
-      {/* Left section: Back and Title */}
+      {/* Left section: Back and Editable Title */}
       <div className="flex items-center gap-3">
         <Link
           href="/dashboard"
@@ -42,16 +54,46 @@ export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
-          <h1 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-            {title}
-            <span className="text-[11px] font-normal text-slate-400 border border-slate-200 px-1.5 py-0.5 rounded">
-              Matematyka & Nauka
-            </span>
-          </h1>
+          {isEditingTitle ? (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                autoFocus
+                value={titleInput}
+                onChange={(e) => setTitleInput(e.target.value)}
+                onBlur={handleSaveTitle}
+                onKeyDown={(e) => e.key === 'Enter' && handleSaveTitle()}
+                className="text-xs font-bold px-2 py-1 border border-blue-400 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 text-slate-800"
+              />
+              <button
+                onClick={handleSaveTitle}
+                className="p-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 group">
+              <h1
+                onClick={() => {
+                  setTitleInput(title);
+                  setIsEditingTitle(true);
+                }}
+                className="text-sm font-semibold text-slate-800 hover:text-blue-600 cursor-pointer flex items-center gap-1.5 transition"
+                title="Kliknij, aby zmienić nazwę tablicy"
+              >
+                <span>{title}</span>
+                <Edit2 className="w-3 h-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </h1>
+              <span className="text-[11px] font-normal text-slate-400 border border-slate-200 px-1.5 py-0.5 rounded">
+                Matematyka & Nauka
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Center section: Active Task Goal (Clicking smoothly opens/focuses the Chat on the right) */}
+      {/* Center section: Active Task Goal */}
       <div className="hidden md:flex items-center">
         <button
           onClick={handleOpenChatForGoal}

@@ -8,7 +8,6 @@ import { CanvasTopBar } from './CanvasTopBar';
 import { useStrokeDebounce } from '../../hooks/use-stroke-debounce';
 import { SentryEvaluator } from '../../lib/ai/sentry-evaluator';
 import { MockAIModel } from '../../lib/ai/mock-model';
-import { parseArithmeticEquation } from '../../lib/interpretation/math-parser';
 import { ProjectsRepository } from '../../lib/db/projects-repository';
 import { createClient } from '../../lib/db/supabase-browser';
 import type { CanvasMarker } from '../../lib/types/canvas';
@@ -88,6 +87,21 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     });
   };
 
+  const handleRenameTitle = async (newTitle: string) => {
+    setTitle(newTitle);
+    const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const userId = data?.user ? data.user.id : 'guest-user';
+    if (editorRef.current) {
+      const snapshot = getSnapshot(editorRef.current.store);
+      projectsRepoRef.current.saveProject({
+        id: projectId,
+        userId,
+        title: newTitle,
+        canvasData: snapshot as any,
+      });
+    }
+  };
+
   // Sentry Trigger & Auto-Save Function
   const handleCanvasActivity = useCallback(async () => {
     if (!editorRef.current || isEvaluatingRef.current) return;
@@ -95,7 +109,22 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     const editor = editorRef.current;
     isEvaluatingRef.current = true;
 
-    // 1. Auto-save canvas snapshot locally & to database
+    // 1. Generate SVG thumbnail preview snippet if shapes exist
+    let thumbnailUrl: string | undefined = undefined;
+    const allShapes = editor.getCurrentPageShapes();
+    if (allShapes.length > 0) {
+      try {
+        const svgRes = await editor.getSvgElement(allShapes.slice(0, 20).map((s) => s.id));
+        if (svgRes?.svg) {
+          const svgString = new XMLSerializer().serializeToString(svgRes.svg);
+          thumbnailUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
+        }
+      } catch {
+        // Ignored
+      }
+    }
+
+    // 2. Auto-save canvas snapshot locally & to database
     try {
       const snapshot = getSnapshot(editor.store);
       const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
@@ -106,6 +135,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         userId,
         title,
         canvasData: snapshot as any,
+        thumbnailUrl,
       });
     } catch {
       // Local fallback handled in repository
@@ -119,8 +149,6 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     setHudStatus('analyzing');
 
     try {
-      const allShapes = editor.getCurrentPageShapes();
-
       // Find recently updated shapes
       const mathShapes = allShapes.filter(
         (s) => s.type === 'text' || s.type === 'geo' || s.type === 'note' || s.type === 'draw'
@@ -321,6 +349,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       {/* Top Bar with Task Goal Pill & Live AI */}
       <CanvasTopBar
         title={title}
+        onRenameTitle={handleRenameTitle}
         taskGoal={taskGoal}
         onSetTaskGoal={onSetTaskGoal}
         isLiveActive={isLiveActive}

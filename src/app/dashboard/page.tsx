@@ -31,6 +31,7 @@ export default function DashboardPage() {
         id: p.id,
         title: p.title,
         category: p.category,
+        thumbnailUrl: p.thumbnailUrl,
         updatedAt: new Date(p.updatedAt).toLocaleDateString([], {
           day: '2-digit',
           month: '2-digit',
@@ -78,6 +79,13 @@ export default function DashboardPage() {
     handleCreateNewProject(template.title);
   };
 
+  const handleRenameProject = async (id: string, newTitle: string) => {
+    await projectsRepo.renameProject(id, newTitle);
+    setProjects((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, title: newTitle } : p))
+    );
+  };
+
   const handleDeleteProject = async (id: string) => {
     await projectsRepo.deleteProject(id);
     setProjects((prev) => prev.filter((p) => p.id !== id));
@@ -108,10 +116,11 @@ export default function DashboardPage() {
         {/* Template Carousel */}
         <TemplateCarousel onSelectTemplate={handleSelectTemplate} />
 
-        {/* Project Grid */}
+        {/* Project Grid with Renaming & Thumbnails */}
         <ProjectGrid
           projects={filteredProjects}
           onDeleteProject={handleDeleteProject}
+          onRenameProject={handleRenameProject}
           onNewProject={() => handleCreateNewProject()}
         />
       </main>

@@ -100,6 +100,7 @@ export class ProjectsRepository {
     title: string;
     category?: string;
     canvasData: Record<string, unknown>;
+    thumbnailUrl?: string;
   }): Promise<string> {
     const id = project.id || `canvas-${Date.now()}`;
     const payload = {
@@ -108,6 +109,7 @@ export class ProjectsRepository {
       title: project.title || 'Nowa tablica',
       category: project.category || 'Matematyka',
       canvas_data: project.canvasData || {},
+      thumbnail_url: project.thumbnailUrl,
       updated_at: new Date().toISOString(),
     };
 
@@ -120,6 +122,17 @@ export class ProjectsRepository {
     }
 
     return id;
+  }
+
+  async renameProject(id: string, newTitle: string): Promise<boolean> {
+    const existing = await this.getProject(id);
+    if (!existing) return false;
+
+    await this.saveProject({
+      ...existing,
+      title: newTitle,
+    });
+    return true;
   }
 
   async deleteProject(id: string): Promise<boolean> {
@@ -201,6 +214,7 @@ export class ProjectsRepository {
     title: string;
     category: string;
     canvas_data: Record<string, unknown>;
+    thumbnail_url?: string;
     updated_at: string;
   }) {
     if (typeof window === 'undefined') return;
@@ -211,6 +225,7 @@ export class ProjectsRepository {
         title: payload.title,
         category: payload.category,
         canvasData: payload.canvas_data,
+        thumbnailUrl: payload.thumbnail_url,
         createdAt: new Date().toISOString(),
         updatedAt: payload.updated_at,
       };
