@@ -151,7 +151,9 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         bbox,
       });
 
-      setRecognizedLatex(rawFormula.length < 30 ? rawFormula : undefined);
+      setRecognizedLatex(
+        rawFormula.length < 30 && !rawFormula.includes('Krok rysunkowy') ? rawFormula : undefined
+      );
 
       // Record step in educational state context
       const newStep: StepContext = {
@@ -237,8 +239,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           onMount={handleMount}
         />
 
-        {/* Live HUD at bottom-center of the canvas with KaTeX */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20">
+        {/* Live HUD as a Dynamic Island at top-center of the canvas (above all tldraw bottom toolbars) */}
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20">
           <LiveHUD
             status={hudStatus}
             hintText={currentHint}
