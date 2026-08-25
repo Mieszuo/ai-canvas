@@ -12,9 +12,9 @@ import {
   LogOut,
   Check,
   Save,
-  BookOpen,
   Key,
-  Trash2,
+  Lock,
+  ShieldAlert,
 } from 'lucide-react';
 import { createClient } from '@/lib/db/supabase-browser';
 import { ProfilesRepository } from '@/lib/db/profiles-repository';
@@ -26,7 +26,6 @@ type SettingsTab = 'profile' | 'tutor' | 'sentry' | 'memory';
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [fullName, setFullName] = useState('Uczeń');
   const [educationLevel, setEducationLevel] = useState('secondary_basic');
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>(['math']);
   const [tutorStyle, setTutorStyle] = useState('socratic');
@@ -36,35 +35,14 @@ export default function SettingsPage() {
   const [openRouterKey, setOpenRouterKey] = useState('');
   const [memories, setMemories] = useState<StudentMemory[]>([]);
   const [isSaved, setIsSaved] = useState(false);
+  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
 
   const supabase = createClient();
   const profilesRepo = new ProfilesRepository();
   const memoryRepo = new MemoryRepository(new LocalStorageMemoryAdapter());
 
   useEffect(() => {
-    // Load auth user
-    supabase.auth.getUser().then(({ data }) => {
-      const userId = data.user ? data.user.id : 'guest-user';
-      if (data.user) {
-        setUserEmail(data.user.email || null);
-        if (data.user.user_metadata?.full_name) {
-          setFullName(data.user.user_metadata.full_name);
-        }
-        profilesRepo.getProfile(userId).then((profile) => {
-          if (profile) {
-            setEducationLevel(profile.educationLevel);
-            setTutorStyle(profile.tutorStyle);
-            setLiveSensitivity(profile.liveSensitivity);
-            if (profile.subjects) setSelectedSubjects(profile.subjects);
-          }
-        });
-      }
-
-      // Load local memories
-      memoryRepo.getCachedSessionMemories(userId).then(setMemories);
-    });
-
-    // Load from local storage
+    // 1. Instant load from local storage first to prevent any UI freezing
     if (typeof window !== 'undefined') {
       const raw = localStorage.getItem('ai_canvas_onboarding');
       if (raw) {
@@ -81,16 +59,51 @@ export default function SettingsPage() {
       const savedKey = localStorage.getItem('ai_canvas_openrouter_key');
       if (savedKey) setOpenRouterKey(savedKey);
     }
+
+    // 2. Safe non-blocking auth check with timeout
+    const fetchUserWithTimeout = async () => {
+      try {
+        const timeoutPromise = new Promise<{ data: { user: null } }>((resolve) =>
+          setTimeout(() => resolve({ data: { user: null } }), 600)
+        );
+
+        const authPromise = supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+        const res = (await Promise.race([authPromise, timeoutPromise])) as any;
+
+        if (res?.data?.user) {
+          const user = res.data.user;
+          setUserEmail(user.email || null);
+          const profile = await profilesRepo.getProfile(user.id);
+          if (profile) {
+            if (profile.educationLevel) setEducationLevel(profile.educationLevel);
+            if (profile.tutorStyle) setTutorStyle(profile.tutorStyle);
+            if (profile.liveSensitivity) setLiveSensitivity(profile.liveSensitivity);
+            if (profile.subjects) setSelectedSubjects(profile.subjects);
+          }
+        }
+      } catch {
+        // Fallback to guest mode
+      } finally {
+        setIsLoadingAuth(false);
+      }
+    };
+
+    fetchUserWithTimeout();
+    memoryRepo.getCachedSessionMemories('guest-user').then(setMemories);
   }, []);
 
   const handleSaveAll = async () => {
-    const { data } = await supabase.auth.getUser();
-    if (data.user) {
-      await profilesRepo.updateProfile(data.user.id, {
-        educationLevel: educationLevel as any,
-        tutorStyle: tutorStyle as any,
-        liveSensitivity: liveSensitivity as any,
-      });
+    try {
+      const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      if (data?.user) {
+        await profilesRepo.updateProfile(data.user.id, {
+          educationLevel: educationLevel as any,
+          tutorStyle: tutorStyle as any,
+          liveSensitivity: liveSensitivity as any,
+        });
+      }
+    } catch {
+      // Ignored
     }
 
     if (typeof window !== 'undefined') {
@@ -113,7 +126,11 @@ export default function SettingsPage() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Ignored
+    }
     if (typeof window !== 'undefined') {
       localStorage.removeItem('ai_canvas_guest_mode');
     }
@@ -126,13 +143,15 @@ export default function SettingsPage() {
     );
   };
 
+  const isGuest = !userEmail;
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Top Bar */}
       <header className="h-16 border-b border-slate-200 bg-white/90 backdrop-blur px-6 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-3">
           <Link
-            href="/"
+            href="/dashboard"
             className="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition flex items-center gap-2 text-xs font-semibold"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -200,18 +219,21 @@ export default function SettingsPage() {
 
           <button
             onClick={() => setActiveTab('memory')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left transition ${
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left transition ${
               activeTab === 'memory'
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'text-slate-600 hover:bg-slate-200/60'
             }`}
           >
-            <Brain className="w-4 h-4" />
-            <span>Pamięć Ucznia (pgvector)</span>
+            <div className="flex items-center gap-3">
+              <Brain className="w-4 h-4" />
+              <span>Pamięć Ucznia (pgvector)</span>
+            </div>
+            {isGuest && <Lock className="w-3 h-3 opacity-60" />}
           </button>
 
           <div className="pt-6 mt-6 border-t border-slate-200/80">
-            {userEmail ? (
+            {!isGuest ? (
               <button
                 onClick={handleLogout}
                 className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-red-600 hover:bg-red-50 transition"
@@ -243,15 +265,37 @@ export default function SettingsPage() {
                 </p>
               </div>
 
+              {/* Guest banner if not logged in */}
+              {isGuest && (
+                <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl flex items-start gap-3 text-xs text-amber-900">
+                  <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-bold">Korzystasz z aplikacji w Trybie Gościa</p>
+                    <p className="text-[11px] text-amber-800">
+                      Twoje ustawienia i tablice są zapisywane w tej przeglądarce. Aby synchronizować projekty i profil w chmurze Supabase,{' '}
+                      <Link href="/login" className="underline font-bold text-amber-950">
+                        zaloguj się lub utwórz darmowe konto
+                      </Link>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">
-                    Adres E-mail / Status:
+                    Status Konta:
                   </label>
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-center justify-between">
-                    <span>{userEmail || 'Tryb Gościa (dane zapisywane lokalnie)'}</span>
-                    <span className="text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md">
-                      {userEmail ? 'Zalogowany' : 'Gość'}
+                    <span>{userEmail || 'Uczeń Gość (Lokalna sesja)'}</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                        userEmail
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {userEmail ? 'Zalogowany w chmurze' : 'Tryb Gościa'}
                     </span>
                   </div>
                 </div>
@@ -496,19 +540,40 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              <div className="space-y-3">
-                {memories.length === 0 ? (
-                  <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                    <Brain className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <p className="text-xs text-slate-600 font-semibold mb-1">
-                      Brak zarejestrowanych wzorców
-                    </p>
-                    <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                      W miarę rozwiązywania zadań na tablicy, Reflector Agent automatycznie zapisze Twoje postępy.
+              {/* Locked state for guests */}
+              {isGuest ? (
+                <div className="p-8 text-center bg-slate-50 rounded-3xl border border-slate-200 space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1 max-w-sm mx-auto">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Wymagane zalogowane konto
+                    </h3>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Pamięć długotrwała w `pgvector`, asocjacyjny profil trudności oraz automatyczna synteza błędów przez Reflector Agenta wymagają aktywnego konta.
                     </p>
                   </div>
-                ) : (
-                  memories.map((mem) => (
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition"
+                  >
+                    Zaloguj się lub Zarejestruj
+                  </Link>
+                </div>
+              ) : memories.length === 0 ? (
+                <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <Brain className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <p className="text-xs text-slate-600 font-semibold mb-1">
+                    Brak zarejestrowanych wzorców w pgvector
+                  </p>
+                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                    W miarę rozwiązywania zadań na tablicy, Reflector Agent automatycznie zapisze Twoje postępy.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {memories.map((mem) => (
                     <div
                       key={mem.id}
                       className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center justify-between"
@@ -526,9 +591,9 @@ export default function SettingsPage() {
                         x{mem.occurrenceCount}
                       </span>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </main>
