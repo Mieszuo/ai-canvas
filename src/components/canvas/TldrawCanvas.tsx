@@ -37,6 +37,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   const [isLiveActive, setIsLiveActive] = useState(true);
   const [hudStatus, setHudStatus] = useState<HUDStatus>('idle');
   const [currentHint, setCurrentHint] = useState<string | undefined>();
+  const [recognizedLatex, setRecognizedLatex] = useState<string | undefined>();
   const [markers, setMarkers] = useState<CanvasMarker[]>([]);
 
   const editorRef = useRef<Editor | null>(null);
@@ -120,9 +121,14 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       }
 
       const latestShape = mathShapes[mathShapes.length - 1];
-      const rawText = (latestShape.props as { text?: string }).text || '';
+      let rawFormula = (latestShape.props as { text?: string }).text || '';
 
-      if (!rawText.trim()) {
+      // If draw shape, generate formula identifier
+      if (latestShape.type === 'draw' && !rawFormula) {
+        rawFormula = `Krok rysunkowy #${allShapes.length}`;
+      }
+
+      if (!rawFormula.trim()) {
         setHudStatus('idle');
         return;
       }
@@ -140,17 +146,19 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       // 1. Local Deterministic Check first (0 tokens)
       const evalResult = await sentryEvaluatorRef.current.evaluate({
         previousStep: prevStep,
-        currentStep: rawText,
+        currentStep: rawFormula,
         cachedMemories,
         bbox,
       });
+
+      setRecognizedLatex(rawFormula.length < 30 ? rawFormula : undefined);
 
       // Record step in educational state context
       const newStep: StepContext = {
         id: `step-${Date.now()}`,
         timestamp: Date.now(),
-        latex: rawText,
-        textContent: rawText,
+        latex: rawFormula,
+        textContent: rawFormula,
         bbox,
         confidence: evalResult.confidence,
       };
@@ -222,22 +230,23 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         onToggleChat={onToggleChat}
       />
 
-      {/* Main Workspace with tldraw & Live overlays (persistenceKey remembers tool/colors/camera) */}
+      {/* Main Workspace with tldraw & Live overlays */}
       <div className="flex-1 relative w-full h-full">
         <Tldraw
           persistenceKey={`ai_canvas_board_${projectId}`}
           onMount={handleMount}
         />
 
-        {/* Live HUD at bottom-center of the canvas */}
+        {/* Live HUD at bottom-center of the canvas with KaTeX */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20">
           <LiveHUD
             status={hudStatus}
             hintText={currentHint}
+            recognizedLatex={recognizedLatex}
             isLiveActive={isLiveActive}
             onOpenChat={() => {
               if (onOpenChatWithContext) {
-                onOpenChatWithContext({ hint: currentHint });
+                onOpenChatWithContext({ hint: currentHint, lastLatex: recognizedLatex });
               }
             }}
           />
