@@ -66,8 +66,24 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedTier = localStorage.getItem('ai_canvas_selected_tier') as ModelTier;
+      if (savedTier && ['fast', 'medium', 'pro'].includes(savedTier)) {
+        setSelectedTier(savedTier);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  const handleSelectTier = (tier: ModelTier) => {
+    setSelectedTier(tier);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('ai_canvas_selected_tier', tier);
+    }
+  };
 
   useEffect(() => {
     if (initialContextHint) {
@@ -406,7 +422,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
                 <button
                   key={tier}
                   type="button"
-                  onClick={() => setSelectedTier(tier)}
+                  onClick={() => handleSelectTier(tier)}
                   className={`py-0.5 px-2 rounded-md transition cursor-pointer ${
                     selectedTier === tier
                       ? 'bg-white text-blue-700 shadow-2xs font-bold'

@@ -21,6 +21,7 @@ export interface TldrawCanvasProps {
   onOpenChatWithContext?: (context: { lastLatex?: string; hint?: string }) => void;
   isChatOpen: boolean;
   onToggleChat: () => void;
+  onRecentStepsChange?: (steps: StepContext[]) => void;
 }
 
 export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
@@ -30,6 +31,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   onOpenChatWithContext,
   isChatOpen,
   onToggleChat,
+  onRecentStepsChange,
 }) => {
   const [title, setTitle] = useState(initialTitle);
   const [isLiveActive, setIsLiveActive] = useState(true);
@@ -45,8 +47,15 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   const projectsRepoRef = useRef(new ProjectsRepository());
   const supabase = createClient();
 
-  // Load existing project data on mount
+  // Restore live settings and project data on mount
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedLive = localStorage.getItem('ai_canvas_live_active');
+      if (savedLive !== null) {
+        setIsLiveActive(savedLive === 'true');
+      }
+    }
+
     projectsRepoRef.current.getProject(projectId).then((record) => {
       if (record) {
         setTitle(record.title);
@@ -61,19 +70,29 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     });
   }, [projectId]);
 
+  const handleToggleLive = () => {
+    setIsLiveActive((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('ai_canvas_live_active', String(next));
+      }
+      return next;
+    });
+  };
+
   // Sentry Trigger & Auto-Save Function
   const handleCanvasActivity = useCallback(async () => {
     if (!editorRef.current) return;
 
     const editor = editorRef.current;
 
-    // 1. Auto-save canvas snapshot to database
+    // 1. Auto-save canvas snapshot locally & to database
     try {
       const snapshot = getSnapshot(editor.store);
-      const { data } = await supabase.auth.getUser();
-      const userId = data.user ? data.user.id : 'guest-user';
+      const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const userId = data?.user ? data.user.id : 'guest-user';
 
-      await projectsRepoRef.current.saveProject({
+      projectsRepoRef.current.saveProject({
         id: projectId,
         userId,
         title,
@@ -90,17 +109,17 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     try {
       const allShapes = editor.getCurrentPageShapes();
 
-      // Find recently updated text or geo shapes with math content
-      const textShapes = allShapes.filter(
-        (s) => s.type === 'text' || s.type === 'geo' || s.type === 'note'
+      // Find recently updated shapes (text, note, geo, draw)
+      const mathShapes = allShapes.filter(
+        (s) => s.type === 'text' || s.type === 'geo' || s.type === 'note' || s.type === 'draw'
       );
 
-      if (textShapes.length === 0) {
+      if (mathShapes.length === 0) {
         setHudStatus('idle');
         return;
       }
 
-      const latestShape = textShapes[textShapes.length - 1];
+      const latestShape = mathShapes[mathShapes.length - 1];
       const rawText = (latestShape.props as { text?: string }).text || '';
 
       if (!rawText.trim()) {
@@ -118,6 +137,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           ? recentStepsRef.current[recentStepsRef.current.length - 1].latex
           : undefined;
 
+      // 1. Local Deterministic Check first (0 tokens)
       const evalResult = await sentryEvaluatorRef.current.evaluate({
         previousStep: prevStep,
         currentStep: rawText,
@@ -134,7 +154,12 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         bbox,
         confidence: evalResult.confidence,
       };
-      recentStepsRef.current = [...recentStepsRef.current.slice(-9), newStep];
+
+      const updatedSteps = [...recentStepsRef.current.slice(-9), newStep];
+      recentStepsRef.current = updatedSteps;
+      if (onRecentStepsChange) {
+        onRecentStepsChange(updatedSteps);
+      }
 
       if (evalResult.hasError && evalResult.shortHint) {
         setHudStatus('hint');
@@ -159,7 +184,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     } catch {
       setHudStatus('idle');
     }
-  }, [isLiveActive, cachedMemories, projectId, title, supabase.auth]);
+  }, [isLiveActive, cachedMemories, projectId, title, supabase.auth, onRecentStepsChange]);
 
   // Debounced trigger for canvas changes (1200ms)
   const { trigger: debouncedTrigger } = useStrokeDebounce(handleCanvasActivity, 1200);
@@ -192,14 +217,17 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       <CanvasTopBar
         title={title}
         isLiveActive={isLiveActive}
-        onToggleLive={() => setIsLiveActive((prev) => !prev)}
+        onToggleLive={handleToggleLive}
         isChatOpen={isChatOpen}
         onToggleChat={onToggleChat}
       />
 
-      {/* Main Workspace with tldraw & Live overlays */}
+      {/* Main Workspace with tldraw & Live overlays (persistenceKey remembers tool/colors/camera) */}
       <div className="flex-1 relative w-full h-full">
-        <Tldraw onMount={handleMount} />
+        <Tldraw
+          persistenceKey={`ai_canvas_board_${projectId}`}
+          onMount={handleMount}
+        />
 
         {/* Live HUD at bottom-center of the canvas */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20">
