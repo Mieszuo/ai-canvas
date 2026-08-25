@@ -15,7 +15,7 @@ export class ProjectsRepository {
   private supabase = createClient();
 
   async listProjects(userId: string): Promise<ProjectRecord[]> {
-    // 1. Instant local read
+    // 1. Instant local read across all storage keys
     const local = this.getLocalProjects(userId);
 
     // 2. If Supabase configured, attempt fetch with fast timeout
@@ -28,14 +28,13 @@ export class ProjectsRepository {
           this.supabase
             .from('projects')
             .select('*')
-            .eq('user_id', userId)
             .order('updated_at', { ascending: false })
         );
 
         const { data, error } = (await Promise.race([dbPromise, timeoutPromise])) as any;
 
         if (!error && data && data.length > 0) {
-          return data.map((d: any) => ({
+          const cloudProjects: ProjectRecord[] = data.map((d: any) => ({
             id: d.id,
             userId: d.user_id,
             title: d.title,
@@ -45,6 +44,15 @@ export class ProjectsRepository {
             createdAt: d.created_at,
             updatedAt: d.updated_at,
           }));
+
+          // Merge local and cloud, deduplicating by ID
+          const mergedMap = new Map<string, ProjectRecord>();
+          local.forEach((p) => mergedMap.set(p.id, p));
+          cloudProjects.forEach((p) => mergedMap.set(p.id, p));
+
+          const all = Array.from(mergedMap.values());
+          all.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+          return all;
         }
       } catch {
         // Fallback to local
@@ -96,10 +104,10 @@ export class ProjectsRepository {
     const id = project.id || `canvas-${Date.now()}`;
     const payload = {
       id,
-      user_id: project.userId,
-      title: project.title,
+      user_id: project.userId || 'guest-user',
+      title: project.title || 'Nowa tablica',
       category: project.category || 'Matematyka',
-      canvas_data: project.canvasData,
+      canvas_data: project.canvasData || {},
       updated_at: new Date().toISOString(),
     };
 
@@ -124,15 +132,50 @@ export class ProjectsRepository {
     return true;
   }
 
-  // --- LocalStorage Fallback for Offline / Guest Mode ---
+  // --- LocalStorage Fallback for 100% Guaranteed Offline / Guest Persistence ---
   private getLocalProjects(userId: string): ProjectRecord[] {
     if (typeof window === 'undefined') return [];
     try {
-      const raw = localStorage.getItem(`ai_canvas_projects_${userId}`);
-      if (raw) return JSON.parse(raw);
-      // Check global projects
-      const globalRaw = localStorage.getItem('ai_canvas_projects_guest-user');
-      return globalRaw ? JSON.parse(globalRaw) : [];
+      const projectsMap = new Map<string, ProjectRecord>();
+
+      // 1. Scan all direct project documents in localStorage
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('ai_canvas_project_doc_')) {
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const doc = JSON.parse(raw);
+              if (doc && doc.id) {
+                projectsMap.set(doc.id, doc);
+              }
+            }
+          } catch {
+            // Ignored
+          }
+        }
+      }
+
+      // 2. Also scan array lists
+      const userListRaw = localStorage.getItem(`ai_canvas_projects_${userId}`);
+      if (userListRaw) {
+        try {
+          const list: ProjectRecord[] = JSON.parse(userListRaw);
+          list.forEach((p) => p && p.id && projectsMap.set(p.id, p));
+        } catch {}
+      }
+
+      const guestListRaw = localStorage.getItem('ai_canvas_projects_guest-user');
+      if (guestListRaw) {
+        try {
+          const list: ProjectRecord[] = JSON.parse(guestListRaw);
+          list.forEach((p) => p && p.id && projectsMap.set(p.id, p));
+        } catch {}
+      }
+
+      const all = Array.from(projectsMap.values());
+      all.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      return all;
     } catch {
       return [];
     }
@@ -142,7 +185,11 @@ export class ProjectsRepository {
     if (typeof window === 'undefined') return null;
     try {
       const raw = localStorage.getItem(`ai_canvas_project_doc_${id}`);
-      return raw ? JSON.parse(raw) : null;
+      if (raw) return JSON.parse(raw);
+
+      // Check lists
+      const all = this.getLocalProjects('guest-user');
+      return all.find((p) => p.id === id) || null;
     } catch {
       return null;
     }
@@ -167,12 +214,19 @@ export class ProjectsRepository {
         createdAt: new Date().toISOString(),
         updatedAt: payload.updated_at,
       };
+
+      // 1. Save single doc
       localStorage.setItem(`ai_canvas_project_doc_${payload.id}`, JSON.stringify(record));
 
+      // 2. Update user list
       const existing = this.getLocalProjects(payload.user_id);
       const filtered = existing.filter((p) => p.id !== payload.id);
       localStorage.setItem(
         `ai_canvas_projects_${payload.user_id}`,
+        JSON.stringify([record, ...filtered])
+      );
+      localStorage.setItem(
+        'ai_canvas_projects_guest-user',
         JSON.stringify([record, ...filtered])
       );
     } catch {

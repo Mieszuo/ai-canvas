@@ -21,39 +21,32 @@ export default function DashboardPage() {
   const projectsRepo = React.useMemo(() => new ProjectsRepository(), []);
 
   const loadUserAndProjects = useCallback(async () => {
-    const { data } = await supabase.auth.getUser();
-    const userId = data.user ? data.user.id : 'guest-user';
+    const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const userId = data?.user ? data.user.id : 'guest-user';
     setCurrentUserId(userId);
 
     const projectRecords = await projectsRepo.listProjects(userId);
-    if (projectRecords.length === 0) {
-      setProjects([
-        {
-          id: 'demo-equations',
-          title: 'Równania liniowe — Zadanie 1',
-          category: 'Matematyka',
-          updatedAt: 'Przed chwilą',
-        },
-      ]);
-    } else {
-      setProjects(
-        projectRecords.map((p) => ({
-          id: p.id,
-          title: p.title,
-          category: p.category,
-          updatedAt: new Date(p.updatedAt).toLocaleDateString([], {
-            day: '2-digit',
-            month: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-        }))
-      );
-    }
+    setProjects(
+      projectRecords.map((p) => ({
+        id: p.id,
+        title: p.title,
+        category: p.category,
+        updatedAt: new Date(p.updatedAt).toLocaleDateString([], {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }))
+    );
   }, [projectsRepo, supabase.auth]);
 
   useEffect(() => {
     loadUserAndProjects();
+
+    // Refresh projects when returning to the tab
+    const handleFocus = () => loadUserAndProjects();
+    window.addEventListener('focus', handleFocus);
 
     // Check onboarding
     if (typeof window !== 'undefined') {
@@ -62,6 +55,8 @@ export default function DashboardPage() {
         setIsOnboardingOpen(true);
       }
     }
+
+    return () => window.removeEventListener('focus', handleFocus);
   }, [loadUserAndProjects]);
 
   const handleCreateNewProject = async (templateTitle?: string) => {
