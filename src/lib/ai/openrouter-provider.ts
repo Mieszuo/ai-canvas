@@ -17,10 +17,10 @@ export function getOpenRouterProvider(apiKey?: string) {
   });
 }
 
-// Default recommended fast model for Socratic Math mentoring
+// Recommended active OpenRouter models (auto-aliased or direct)
 export const DEFAULT_TUTOR_MODEL =
-  process.env.OPENROUTER_MODEL || 'google/gemini-2.0-flash-001';
+  process.env.OPENROUTER_MODEL || '~google/gemini-flash-latest';
 
 // Fast model for Live Sentry evaluation
 export const DEFAULT_SENTRY_MODEL =
-  process.env.OPENROUTER_MODEL || 'google/gemini-2.0-flash-001';
+  process.env.OPENROUTER_MODEL || '~google/gemini-flash-latest';

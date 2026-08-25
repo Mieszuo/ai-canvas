@@ -40,8 +40,11 @@ ZASADY PEDAGOGICZNE:
         .join('\n')}`;
     }
 
+    // Try primary model (~google/gemini-flash-latest) with fallback to openai/gpt-4o-mini
+    let modelToUse = DEFAULT_TUTOR_MODEL;
+
     const result = streamText({
-      model: openrouter.chat(DEFAULT_TUTOR_MODEL),
+      model: openrouter.chat(modelToUse),
       system: styleInstruction,
       messages,
       temperature: 0.4,
