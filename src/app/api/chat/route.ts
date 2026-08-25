@@ -1,9 +1,9 @@
 import { streamText } from 'ai';
-import { getOpenRouterProvider, DEFAULT_TUTOR_MODEL } from '@/lib/ai/openrouter-provider';
+import { getOpenRouterProvider, MODEL_TIERS, type ModelTier } from '@/lib/ai/openrouter-provider';
 
 export async function POST(req: Request) {
   try {
-    const { messages, context, customApiKey } = await req.json();
+    const { messages, context, customApiKey, modelTier, files } = await req.json();
 
     const openrouter = getOpenRouterProvider(customApiKey);
     const tutorStyle = context?.tutorStyle || 'socratic';
@@ -11,13 +11,18 @@ export async function POST(req: Request) {
     const cachedMemories = context?.cachedMemories || [];
     const selection = context?.selection || '';
 
+    // Pick selected model tier
+    const selectedTier: ModelTier = (modelTier as ModelTier) in MODEL_TIERS ? modelTier : 'fast';
+    const modelSlug = MODEL_TIERS[selectedTier].modelSlug;
+
     let styleInstruction = `
 Jesteś Sokratejskim Mentorem Matematyki w aplikacji AI Canvas.
 ZASADY PEDAGOGICZNE:
 1. NIGDY nie podawaj gotowego wyniku ani pełnego rozwiązania od razu. Twoim celem jest nauczyć ucznia samodzielnego myślenia.
 2. Zadawaj pytania naprowadzające, które pomagają uczniowi zauważyć błąd lub kolejny krok.
 3. Wszystkie formuły matematyczne zapisuj ZAWSZE w notacji LaTeX: dla formuł w tekście używaj $wzor$, a dla wyeksponowanych równań $$rownanie$$.
-4. Zachowaj ciepły, motywujący ton.
+4. Jeśli uczeń załączył zdjęcie lub plik (np. zadanie ze zbioru, odręczne notatki, wykres), dokładnie przeanalizuj jego treść i odnieś się do widocznych na nim kroków.
+5. Zachowaj ciepły, motywujący ton.
 `;
 
     if (tutorStyle === 'practical') {
@@ -40,14 +45,32 @@ ZASADY PEDAGOGICZNE:
         .join('\n')}`;
     }
 
-    // Try primary model (~google/gemini-flash-latest) with fallback to openai/gpt-4o-mini
-    let modelToUse = DEFAULT_TUTOR_MODEL;
+    // Process messages with multimodal file attachments on latest message
+    const formattedMessages = messages.map((m: any, idx: number) => {
+      const isLastUserMsg = idx === messages.length - 1 && m.role === 'user';
+      if (isLastUserMsg && files && Array.isArray(files) && files.length > 0) {
+        const parts: any[] = [{ type: 'text', text: m.content || 'Przeanalizuj załączony plik z zadaniem/obliczeniami.' }];
+        for (const f of files) {
+          if (f.data) {
+            parts.push({
+              type: 'image',
+              image: f.data,
+            });
+          }
+        }
+        return {
+          role: m.role,
+          content: parts,
+        };
+      }
+      return m;
+    });
 
     const result = streamText({
-      model: openrouter.chat(modelToUse),
+      model: openrouter.chat(modelSlug),
       system: styleInstruction,
-      messages,
-      temperature: 0.4,
+      messages: formattedMessages,
+      temperature: 0.3,
     });
 
     return result.toTextStreamResponse();

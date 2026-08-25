@@ -1,5 +1,39 @@
 import { createOpenAI } from '@ai-sdk/openai';
 
+export type ModelTier = 'fast' | 'medium' | 'pro';
+
+export interface ModelTierConfig {
+  id: ModelTier;
+  label: string;
+  badge: string;
+  description: string;
+  modelSlug: string;
+}
+
+export const MODEL_TIERS: Record<ModelTier, ModelTierConfig> = {
+  fast: {
+    id: 'fast',
+    label: '⚡ Szybki (Gemini Flash)',
+    badge: 'Fast',
+    description: 'Błyskawiczny czas odpowiedzi, idealny do szybkich pytań i algebry.',
+    modelSlug: '~google/gemini-flash-latest',
+  },
+  medium: {
+    id: 'medium',
+    label: '⚖️ Zrównoważony (GPT-4o Mini)',
+    badge: 'Medium',
+    description: 'Wysoka precyzja matematyczna i doskonałe wskazówki sokratejskie.',
+    modelSlug: 'openai/gpt-4o-mini',
+  },
+  pro: {
+    id: 'pro',
+    label: '🧠 Najmocniejszy (DeepSeek / Claude)',
+    badge: 'Pro',
+    description: 'Najgłębsze rozumowanie dedukcyjne, trudne dowody i zadania olimpijskie.',
+    modelSlug: 'deepseek/deepseek-chat',
+  },
+};
+
 export function getOpenRouterProvider(apiKey?: string) {
   const key =
     apiKey ||
@@ -17,10 +51,5 @@ export function getOpenRouterProvider(apiKey?: string) {
   });
 }
 
-// Recommended active OpenRouter models (auto-aliased or direct)
-export const DEFAULT_TUTOR_MODEL =
-  process.env.OPENROUTER_MODEL || '~google/gemini-flash-latest';
-
-// Fast model for Live Sentry evaluation
-export const DEFAULT_SENTRY_MODEL =
-  process.env.OPENROUTER_MODEL || '~google/gemini-flash-latest';
+export const DEFAULT_TUTOR_MODEL = MODEL_TIERS.fast.modelSlug;
+export const DEFAULT_SENTRY_MODEL = MODEL_TIERS.fast.modelSlug;

@@ -1,4 +1,4 @@
-import { createClient } from './supabase-browser';
+import { createClient, isSupabaseConfigured } from './supabase-browser';
 
 export interface ProjectRecord {
   id: string;
@@ -15,57 +15,75 @@ export class ProjectsRepository {
   private supabase = createClient();
 
   async listProjects(userId: string): Promise<ProjectRecord[]> {
-    try {
-      const { data, error } = await this.supabase
-        .from('projects')
-        .select('*')
-        .eq('user_id', userId)
-        .order('updated_at', { ascending: false });
+    // 1. Instant local read
+    const local = this.getLocalProjects(userId);
 
-      if (error || !data) {
-        return this.getLocalProjects(userId);
+    // 2. If Supabase configured, attempt fetch with fast timeout
+    if (isSupabaseConfigured()) {
+      try {
+        const timeoutPromise = new Promise<{ data: null; error: true }>((resolve) =>
+          setTimeout(() => resolve({ data: null, error: true }), 800)
+        );
+        const dbPromise = Promise.resolve(
+          this.supabase
+            .from('projects')
+            .select('*')
+            .eq('user_id', userId)
+            .order('updated_at', { ascending: false })
+        );
+
+        const { data, error } = (await Promise.race([dbPromise, timeoutPromise])) as any;
+
+        if (!error && data && data.length > 0) {
+          return data.map((d: any) => ({
+            id: d.id,
+            userId: d.user_id,
+            title: d.title,
+            category: d.category || 'Matematyka',
+            canvasData: d.canvas_data || {},
+            thumbnailUrl: d.thumbnail_url,
+            createdAt: d.created_at,
+            updatedAt: d.updated_at,
+          }));
+        }
+      } catch {
+        // Fallback to local
       }
-
-      return data.map((d) => ({
-        id: d.id,
-        userId: d.user_id,
-        title: d.title,
-        category: d.category || 'Matematyka',
-        canvasData: d.canvas_data || {},
-        thumbnailUrl: d.thumbnail_url,
-        createdAt: d.created_at,
-        updatedAt: d.updated_at,
-      }));
-    } catch {
-      return this.getLocalProjects(userId);
     }
+
+    return local;
   }
 
   async getProject(id: string): Promise<ProjectRecord | null> {
-    try {
-      const { data, error } = await this.supabase
-        .from('projects')
-        .select('*')
-        .eq('id', id)
-        .single();
+    const local = this.getLocalProject(id);
+    if (local) return local;
 
-      if (error || !data) {
-        return this.getLocalProject(id);
+    if (isSupabaseConfigured()) {
+      try {
+        const { data, error } = (await this.supabase
+          .from('projects')
+          .select('*')
+          .eq('id', id)
+          .single()) as any;
+
+        if (!error && data) {
+          return {
+            id: data.id,
+            userId: data.user_id,
+            title: data.title,
+            category: data.category || 'Matematyka',
+            canvasData: data.canvas_data || {},
+            thumbnailUrl: data.thumbnail_url,
+            createdAt: data.created_at,
+            updatedAt: data.updated_at,
+          };
+        }
+      } catch {
+        // Fallback to local
       }
-
-      return {
-        id: data.id,
-        userId: data.user_id,
-        title: data.title,
-        category: data.category || 'Matematyka',
-        canvasData: data.canvas_data || {},
-        thumbnailUrl: data.thumbnail_url,
-        createdAt: data.created_at,
-        updatedAt: data.updated_at,
-      };
-    } catch {
-      return this.getLocalProject(id);
     }
+
+    return null;
   }
 
   async saveProject(project: {
@@ -75,7 +93,7 @@ export class ProjectsRepository {
     category?: string;
     canvasData: Record<string, unknown>;
   }): Promise<string> {
-    const id = project.id || `proj-${Date.now()}`;
+    const id = project.id || `canvas-${Date.now()}`;
     const payload = {
       id,
       user_id: project.userId,
@@ -85,27 +103,25 @@ export class ProjectsRepository {
       updated_at: new Date().toISOString(),
     };
 
-    try {
-      const { error } = await this.supabase.from('projects').upsert(payload);
-      if (error) {
-        this.saveLocalProject(payload);
-      }
-    } catch {
-      this.saveLocalProject(payload);
+    // 1. Save locally IMMEDIATELY (instant 0ms)
+    this.saveLocalProject(payload);
+
+    // 2. Sync to cloud in background if configured
+    if (isSupabaseConfigured()) {
+      Promise.resolve(this.supabase.from('projects').upsert(payload)).catch(() => {});
     }
 
     return id;
   }
 
   async deleteProject(id: string): Promise<boolean> {
-    try {
-      const { error } = await this.supabase.from('projects').delete().eq('id', id);
-      this.deleteLocalProject(id);
-      return !error;
-    } catch {
-      this.deleteLocalProject(id);
-      return true;
+    this.deleteLocalProject(id);
+
+    if (isSupabaseConfigured()) {
+      Promise.resolve(this.supabase.from('projects').delete().eq('id', id)).catch(() => {});
     }
+
+    return true;
   }
 
   // --- LocalStorage Fallback for Offline / Guest Mode ---
@@ -113,7 +129,10 @@ export class ProjectsRepository {
     if (typeof window === 'undefined') return [];
     try {
       const raw = localStorage.getItem(`ai_canvas_projects_${userId}`);
-      return raw ? JSON.parse(raw) : [];
+      if (raw) return JSON.parse(raw);
+      // Check global projects
+      const globalRaw = localStorage.getItem('ai_canvas_projects_guest-user');
+      return globalRaw ? JSON.parse(globalRaw) : [];
     } catch {
       return [];
     }
@@ -165,6 +184,14 @@ export class ProjectsRepository {
     if (typeof window === 'undefined') return;
     try {
       localStorage.removeItem(`ai_canvas_project_doc_${id}`);
+      const raw = localStorage.getItem('ai_canvas_projects_guest-user');
+      if (raw) {
+        const list: ProjectRecord[] = JSON.parse(raw);
+        localStorage.setItem(
+          'ai_canvas_projects_guest-user',
+          JSON.stringify(list.filter((p) => p.id !== id))
+        );
+      }
     } catch {
       // Ignored
     }
