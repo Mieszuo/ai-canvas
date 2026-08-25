@@ -43,6 +43,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
 
   const editorRef = useRef<Editor | null>(null);
+  const isEvaluatingRef = useRef(false);
   const recentStepsRef = useRef<StepContext[]>([]);
   const sentryEvaluatorRef = useRef<SentryEvaluator>(
     new SentryEvaluator(new MockAIModel())
@@ -85,9 +86,10 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
 
   // Sentry Trigger & Auto-Save Function
   const handleCanvasActivity = useCallback(async () => {
-    if (!editorRef.current) return;
+    if (!editorRef.current || isEvaluatingRef.current) return;
 
     const editor = editorRef.current;
+    isEvaluatingRef.current = true;
 
     // 1. Auto-save canvas snapshot locally & to database
     try {
@@ -105,7 +107,10 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       // Local fallback handled in repository
     }
 
-    if (!isLiveActive) return;
+    if (!isLiveActive) {
+      isEvaluatingRef.current = false;
+      return;
+    }
 
     setHudStatus('analyzing');
 
@@ -129,7 +134,6 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       if (latestShape.type === 'draw' && !rawFormula) {
         setHudStatus('thinking');
         try {
-          // Get SVG representation of the drawn shapes
           const drawShapeIds = mathShapes.filter((s) => s.type === 'draw').map((s) => s.id);
           const svgResult = await editor.getSvgElement(drawShapeIds.slice(-5));
 
@@ -177,7 +181,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       const arith = parseArithmeticEquation(rawFormula);
       if (arith && arith.isIncomplete) {
         setRecognizedLatex(rawFormula);
-        setHudStatus('typing');
+        setHudStatus('idle');
         setCurrentHint(undefined);
         return;
       }
@@ -236,21 +240,29 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       }
     } catch {
       setHudStatus('idle');
+    } finally {
+      // Release evaluation lock after short buffer
+      setTimeout(() => {
+        isEvaluatingRef.current = false;
+      }, 400);
     }
   }, [isLiveActive, cachedMemories, projectId, title, supabase.auth, onRecentStepsChange]);
 
-  // Debounced trigger for canvas changes (1200ms)
-  const { trigger: debouncedTrigger } = useStrokeDebounce(handleCanvasActivity, 1200);
+  // Debounced trigger for canvas changes (1400ms)
+  const { trigger: debouncedTrigger } = useStrokeDebounce(handleCanvasActivity, 1400);
 
   const handleMount = useCallback(
     (editor: Editor) => {
       editorRef.current = editor;
       setEditorInstance(editor);
 
-      // Subscribe to editor shape changes
-      editor.store.listen(() => {
-        setHudStatus('typing');
-        debouncedTrigger();
+      // Subscribe to user shape changes only (ignoring system events and active evaluation lock)
+      editor.store.listen((entry) => {
+        // Only react to actual user additions or edits
+        if (entry.source === 'user' && !isEvaluatingRef.current) {
+          setHudStatus('typing');
+          debouncedTrigger();
+        }
       });
     },
     [debouncedTrigger]
