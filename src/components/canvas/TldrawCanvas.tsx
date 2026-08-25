@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useState, useRef, useCallback } from 'react';
-import { Tldraw, Editor } from '@tldraw/tldraw';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { Tldraw, Editor, getSnapshot, loadSnapshot } from '@tldraw/tldraw';
 import { LiveHUD, HUDStatus } from './LiveHUD';
 import { CanvasBadgeOverlay } from './CanvasBadgeOverlay';
 import { CanvasTopBar } from './CanvasTopBar';
 import { useStrokeDebounce } from '../../hooks/use-stroke-debounce';
 import { SentryEvaluator } from '../../lib/ai/sentry-evaluator';
 import { MockAIModel } from '../../lib/ai/mock-model';
+import { ProjectsRepository } from '../../lib/db/projects-repository';
+import { createClient } from '../../lib/db/supabase-browser';
 import type { CanvasMarker } from '../../lib/types/canvas';
 import type { StepContext } from '../../lib/types/education';
 import type { StudentMemory } from '../../lib/types/memory';
@@ -29,7 +31,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   isChatOpen,
   onToggleChat,
 }) => {
-  const [title] = useState(initialTitle);
+  const [title, setTitle] = useState(initialTitle);
   const [isLiveActive, setIsLiveActive] = useState(true);
   const [hudStatus, setHudStatus] = useState<HUDStatus>('idle');
   const [currentHint, setCurrentHint] = useState<string | undefined>();
@@ -40,15 +42,52 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   const sentryEvaluatorRef = useRef<SentryEvaluator>(
     new SentryEvaluator(new MockAIModel())
   );
+  const projectsRepoRef = useRef(new ProjectsRepository());
+  const supabase = createClient();
 
-  // Sentry Trigger Function (Executed after debounce)
+  // Load existing project data on mount
+  useEffect(() => {
+    projectsRepoRef.current.getProject(projectId).then((record) => {
+      if (record) {
+        setTitle(record.title);
+        if (editorRef.current && record.canvasData && Object.keys(record.canvasData).length > 0) {
+          try {
+            loadSnapshot(editorRef.current.store, record.canvasData as any);
+          } catch {
+            // Ignored if snapshot is empty
+          }
+        }
+      }
+    });
+  }, [projectId]);
+
+  // Sentry Trigger & Auto-Save Function
   const handleCanvasActivity = useCallback(async () => {
-    if (!isLiveActive || !editorRef.current) return;
+    if (!editorRef.current) return;
+
+    const editor = editorRef.current;
+
+    // 1. Auto-save canvas snapshot to database
+    try {
+      const snapshot = getSnapshot(editor.store);
+      const { data } = await supabase.auth.getUser();
+      const userId = data.user ? data.user.id : 'guest-user';
+
+      await projectsRepoRef.current.saveProject({
+        id: projectId,
+        userId,
+        title,
+        canvasData: snapshot as any,
+      });
+    } catch {
+      // Local fallback handled in repository
+    }
+
+    if (!isLiveActive) return;
 
     setHudStatus('analyzing');
 
     try {
-      const editor = editorRef.current;
       const allShapes = editor.getCurrentPageShapes();
 
       // Find recently updated text or geo shapes with math content
@@ -61,7 +100,6 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         return;
       }
 
-      // Sort by shape position or latest
       const latestShape = textShapes[textShapes.length - 1];
       const rawText = (latestShape.props as { text?: string }).text || '';
 
@@ -121,7 +159,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     } catch {
       setHudStatus('idle');
     }
-  }, [isLiveActive, cachedMemories]);
+  }, [isLiveActive, cachedMemories, projectId, title, supabase.auth]);
 
   // Debounced trigger for canvas changes (1200ms)
   const { trigger: debouncedTrigger } = useStrokeDebounce(handleCanvasActivity, 1200);
