@@ -1,4 +1,4 @@
-import { normalizeMathString, parseLinearEquation } from './math-parser';
+import { normalizeMathString, parseLinearEquation, parseArithmeticEquation } from './math-parser';
 
 export interface StepEquivalenceResult {
   isDetermined: boolean;
@@ -10,7 +10,7 @@ export interface StepEquivalenceResult {
 }
 
 /**
- * Checks algebraic equivalence between two consecutive steps deterministically (0 tokens)
+ * Checks algebraic & arithmetic equivalence deterministically (0 tokens)
  */
 export function checkStepEquivalence(
   prevLatex?: string,
@@ -20,15 +20,47 @@ export function checkStepEquivalence(
     return { isDetermined: true, isEquivalent: true, confidence: 1.0 };
   }
 
-  // If no previous step, single step is treated as valid start
+  const normCurr = normalizeMathString(currLatex);
+
+  // 1. Check standalone arithmetic calculation (e.g. "7 + 8 =", "7 + 8 = 15", "7 + 8 = 16")
+  const arith = parseArithmeticEquation(currLatex);
+  if (arith) {
+    if (arith.isIncomplete) {
+      return {
+        isDetermined: true,
+        isEquivalent: true,
+        operation: 'incomplete_expression',
+        confidence: 0.85,
+      };
+    }
+
+    if (arith.isCorrect) {
+      return {
+        isDetermined: true,
+        isEquivalent: true,
+        operation: 'arithmetic_calculation',
+        confidence: 1.0,
+      };
+    } else {
+      return {
+        isDetermined: true,
+        isEquivalent: false,
+        operation: 'arithmetic_calculation',
+        error: `Błąd rachunkowy: ${arith.lhsExpr} wynosi ${arith.evaluatedLhs}, a nie ${arith.rhsExpr}.`,
+        errorConcept: 'arithmetic_error',
+        confidence: 1.0,
+      };
+    }
+  }
+
+  // If no previous step, single step without error is treated as valid start
   if (!prevLatex) {
     return { isDetermined: true, isEquivalent: true, confidence: 1.0 };
   }
 
   const normPrev = normalizeMathString(prevLatex);
-  const normCurr = normalizeMathString(currLatex);
 
-  // 1. Identity / exact match
+  // 2. Identity / exact match
   if (normPrev === normCurr) {
     return {
       isDetermined: true,
@@ -38,7 +70,7 @@ export function checkStepEquivalence(
     };
   }
 
-  // 2. Linear equation analysis
+  // 3. Linear equation analysis
   const prevEq = parseLinearEquation(normPrev);
   const currEq = parseLinearEquation(normCurr);
 

@@ -8,6 +8,7 @@ import { CanvasTopBar } from './CanvasTopBar';
 import { useStrokeDebounce } from '../../hooks/use-stroke-debounce';
 import { SentryEvaluator } from '../../lib/ai/sentry-evaluator';
 import { MockAIModel } from '../../lib/ai/mock-model';
+import { parseArithmeticEquation } from '../../lib/interpretation/math-parser';
 import { ProjectsRepository } from '../../lib/db/projects-repository';
 import { createClient } from '../../lib/db/supabase-browser';
 import type { CanvasMarker } from '../../lib/types/canvas';
@@ -111,7 +112,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     try {
       const allShapes = editor.getCurrentPageShapes();
 
-      // Find recently updated shapes (text, note, geo, draw)
+      // Find recently updated shapes
       const mathShapes = allShapes.filter(
         (s) => s.type === 'text' || s.type === 'geo' || s.type === 'note' || s.type === 'draw'
       );
@@ -124,9 +125,37 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       const latestShape = mathShapes[mathShapes.length - 1];
       let rawFormula = (latestShape.props as { text?: string }).text || '';
 
-      // If freehand draw shape, generate formula identifier
+      // If freehand draw shape without text, recognize math via SVG / Vision OCR
       if (latestShape.type === 'draw' && !rawFormula) {
-        rawFormula = `Krok rysunkowy #${allShapes.length}`;
+        setHudStatus('thinking');
+        try {
+          // Get SVG representation of the drawn shapes
+          const drawShapeIds = mathShapes.filter((s) => s.type === 'draw').map((s) => s.id);
+          const svgResult = await editor.getSvgElement(drawShapeIds.slice(-5));
+
+          if (svgResult?.svg) {
+            const svgString = new XMLSerializer().serializeToString(svgResult.svg);
+            const svgBase64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
+
+            const customApiKey =
+              typeof window !== 'undefined'
+                ? localStorage.getItem('ai_canvas_openrouter_key') || undefined
+                : undefined;
+
+            const res = await fetch('/api/recognize-latex', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ imageBase64: svgBase64, customApiKey }),
+            });
+
+            const ocrData = await res.json();
+            if (ocrData.latex) {
+              rawFormula = ocrData.latex;
+            }
+          }
+        } catch {
+          // Fallback if offline
+        }
       }
 
       if (!rawFormula.trim()) {
@@ -144,9 +173,18 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           ? recentStepsRef.current[recentStepsRef.current.length - 1].latex
           : undefined;
 
+      // Check if expression is incomplete (e.g. "7 + 8 =")
+      const arith = parseArithmeticEquation(rawFormula);
+      if (arith && arith.isIncomplete) {
+        setRecognizedLatex(rawFormula);
+        setHudStatus('typing');
+        setCurrentHint(undefined);
+        return;
+      }
+
       setHudStatus('thinking');
 
-      // 1. Local Deterministic Check first (0 tokens) + Confidence Gating
+      // Local Deterministic Check first (0 tokens) + Confidence Gating
       const evalResult = await sentryEvaluatorRef.current.evaluate({
         previousStep: prevStep,
         currentStep: rawFormula,
@@ -154,7 +192,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         bbox,
       });
 
-      const displayFormula = rawFormula.length < 35 && !rawFormula.includes('Krok rysunkowy') ? rawFormula : undefined;
+      const displayFormula = rawFormula.length < 35 ? rawFormula : undefined;
       setRecognizedLatex(displayFormula);
 
       // Record step in educational state context
@@ -186,7 +224,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           formula: displayFormula,
           type: 'hint',
           label: 'Wskazówka AI',
-          errorTitle: 'Potknięcie w obliczeniach',
+          errorTitle: 'Błąd w obliczeniach',
           tooltipText: evalResult.shortHint,
           createdAt: Date.now(),
         };
@@ -194,6 +232,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       } else {
         setHudStatus('ok');
         setCurrentHint(undefined);
+        setMarkers([]);
       }
     } catch {
       setHudStatus('idle');
