@@ -1,90 +1,79 @@
-# AGENTS.md — System Agentowy AI Canvas
+# AI Canvas — AI Developer & Agent Guide
 
-Ten dokument definiuje role, interfejsy i zasady współpracy agentów AI w aplikacji **AI Canvas**.
+Przewodnik dla agentów AI i programistów pracujących nad projektem **AI Canvas**. Zasady w tym dokumencie chronią przed typowymi błędami architektonicznymi, wyciekami tokenów i problemami wydajnościowymi.
 
 ---
 
-## 1. Przegląd Architektury Agentowej
+## 1. Kontekst Produktu (Product Context)
 
-W celu maksymalizacji responsywności, minimalizacji kosztu tokenów oraz zagwarantowania spersonalizowanego doświadczenia dydaktycznego, system dzieli odpowiedzialność na 3 niezależne agenty:
+**AI Canvas** to inteligentna platforma edukacyjna łącząca tablicę wektorową (`tldraw`) z asystentem AI weryfikującym poprawność toku myślenia ucznia w czasie rzeczywistym.
 
-```
-                      ┌────────────────────────┐
-                      │   Canvas Activity      │
-                      │  (Pismo / LaTeX / Crop) │
-                      └───────────┬────────────┘
-                                  │
-                                  ▼ (Debounce 1.2s)
-                      ┌────────────────────────┐
-                      │      Sentry Agent      │ ◄─── Pamięć długotrwała (pgvector)
-                      │ (Szybki Strażnik Live) │
-                      └───────────┬────────────┘
-                                  │
-                ┌─────────────────┴─────────────────┐
-                ▼                                   ▼
-        [ Brak błędu ]                       [ Wykryto błąd ]
-        (Milczy / Oszczędza)                 - Dymek / Badge na Canvasie (x, y)
-                                             - Aktualizacja Live HUD
-                                             - Przygotowanie kontekstu dla Tutora
-                                                    │
-                                                    ▼
-                                      ┌───────────────────────────┐
-                                      │        Tutor Agent        │ ◄─── Prawy Panel Czatu
-                                      │  (Sokratejski Nauczyciel) │
-                                      └─────────────┬─────────────┘
-                                                    │
-                                                    ▼ (Koniec sesji / serii)
-                                      ┌───────────────────────────┐
-                                      │      Reflector Agent      │ ───► Zapis do pgvector
-                                      │ (Konsolidator Pamięci)    │
-                                      └───────────────────────────┘
+- **Stack:** Next.js 15 (App Router) · React 19 · TypeScript · Bun · Tailwind CSS · `shadcn/ui` · `@tldraw/tldraw` · Supabase (PostgreSQL + `pgvector`) · OpenRouter (Vision + LLM) · KaTeX.
+- **Środowisko uruchomieniowe i menedżer pakietów:** Zawsze używamy **`Bun`** (`bun run`, `bun test`, `bun add`).
+
+---
+
+## 2. Architektura Systemu AI w Aplikacji (In-App AI Pipeline)
+
+Aplikacja wykorzystuje 3 wyspecjalizowane agenty wewnętrzne:
+
+1. **Sentry Agent (Live Guard / Szybki Weryfikator):**
+   - Działa w tle po debounce (~1.2s od zakończenia rysowania/pisania).
+   - **Kluczowa zasada:** Analizuje wyekstrahowany **LaTeX / tekst** lub mikro-wycinek *bounding box* wokół kursora (zamiast całego canvasu).
+   - Milczy, gdy brak błędu (`has_error: false`). Zwraca dymek ze wskazówką `(x, y)` i aktualizuje Live HUD tylko przy wykryciu błędu.
+2. **Tutor Agent (Sokratejski Mentor):**
+   - Obsługuje prawy panel czatu. Nie podaje gotowych wyników – naprowadza pytaniami sokratejskimi.
+3. **Reflector Agent (Konsolidator Pamięci Asocjacyjnej):**
+   - Po zakończeniu zadania generuje embeddingi (`pgvector`) i zapisuje wzorce błędów ucznia do `student_longterm_memory`.
+
+---
+
+## 3. Weryfikacja i Jakość Kodu (Verification)
+
+Zawsze uruchamiaj weryfikację po nietrywialnych zmianach:
+
+```bash
+bun run lint
+bun run typecheck
+bun run test
 ```
 
 ---
 
-## 2. Definicje Agentów
+## 4. Zasady Przed i Po Napisaniu Kodu
 
-### 2.1. Sentry Agent (Live Guard / Fast Triage)
-- **Cel:** Natychmiastowa, cicha ocena poprawności ostatniego kroku ucznia.
-- **Trigger:** Zmiana na canvasie (debounce ~1-1.5s po zakończeniu pociągnięcia).
-- **Wejście (Prompt Input):**
-  - Ostatni krok: wyekstrahowana formuła LaTeX lub mikro-wycinek obrazu wokół aktywności.
-  - Ostatnie 3 kroki z pamięci krótkotrwałej.
-  - Wyciąg z `pgvector`: 2 najbardziej pasujące historyczne wzorce błędów ucznia.
-  - Zasada czułości: `strict` (natychmiastowy dymek) lub `subtle` (tylko wskaźnik w HUD).
-- **Wyjście (JSON Schema):**
-  ```json
-  {
-    "has_error": boolean,
-    "severity": "hint" | "warning" | "error",
-    "short_hint": string | null,
-    "coordinates": { "x": number, "y": number },
-    "error_concept": string | null
-  }
-  ```
-- **Zasady zachowania:**
-  - Jeśli rozwiązanie jest poprawne lub uczeń jest w trakcie pisania: zwraca `has_error: false`.
-  - Nigdy nie podaje gotowego wyniku w `short_hint`, jedynie subtelną uwagę (np. *"Sprawdź znak przy redukcji"*).
+### Przed rozpoczęciem prac (Before You Code):
+1. **Zbadaj istniejący kod:** Użyj narzędzi grafu lub przeszukiwania, aby znaleźć istniejące komponenty `tldraw`, hooki i DTO przed tworzeniem nowych.
+2. **Oszczędność kontekstu:** Nigdy nie przesyłaj pełnego zrzutu ekranu 4K do LLM, jeśli wystarczy wycinek bounding-box lub zdekodowany LaTeX.
+3. **Izolacja modułów:** Komponenty UI, logika canvasu (`lib/canvas/`), silnik AI (`lib/ai/`) i dostęp do bazy (`lib/db/`) muszą być ściśle odseparowane.
+
+### Po zakończeniu prac (After You Code):
+- Brak plików >300 linii (dziel na mniejsze komponenty i hooki).
+- Brak niepotrzebnych re-renderów w `tldraw` – używaj dedykowanych hooków subskrypcji zdarzeń `tldraw`.
+- Obsługa błędów API: zwięzłe, bezpieczne komunikaty użytkownika (bez wycieków szczegółów bazy/tokenów).
 
 ---
 
-### 2.2. Tutor Agent (Sokratejski Mentor / Chat Assistant)
-- **Cel:** Interaktywna rozmowa z uczniem na bocznym panelu czatu.
-- **Trigger:** Wiadomość użytkownika na czacie LUB kliknięcie w podpowiedź w HUD / na canvasie.
-- **Metodyka Dydaktyczna:**
-  - **Metoda Sokratejska:** Zadawanie pytań kierunkowych, naprowadzanie na samodzielne odkrycie błędu.
-  - **Dostosowanie do poziomu:** Zgodnie z profilem ucznia (Szkoła podstawowa / Średnia / Studia).
-  - **Obsługa LaTeX i diagramów:** Odpowiedzi formatowane czytelnie z KaTeX (`$...$`, `$$...$$`).
-- **Narzędzia i kontekst:**
-  - Dostęp do pełnego stanu tablicy (drzewo obiektów lub zrzut).
-  - Pamięć długotrwała (profil ucznia).
+## 5. Zakazane Wzorce (Forbidden Patterns)
+
+1. **Przesyłanie całego canvasu jako obrazu przy każdym pociągnięciu pędzla:** Zawsze używaj debounce (1-1.5s) oraz wycinka bounding box lub konwersji na LaTeX.
+2. **Pętle w `useEffect` ze stanem w tablicy zależności (`state-in-deps`):** Do śledzenia poprzednich wartości canvasu używaj `useRef`.
+3. **Brak Row Level Security (RLS):** Każda tabela w Supabase z danymi użytkownika (`projects`, `student_longterm_memory`) musi mieć włączone RLS powiązane z `auth.uid()`.
+4. **Blokowanie wątku głównego przy operacjach na canvasie:** Ciężkie operacje OCR/przetwarzania ścieżek muszą być asynchroniczne lub wykonywane w Web Workerach.
+5. **Anonimowe typy `any`:** Używaj ścisłych interfejsów TypeScript dla zdarzeń canvasu, schematów JSON agentów i odpowiedzi OpenRouter.
 
 ---
 
-### 2.3. Reflector Agent (Memory Consolidator / Background Worker)
-- **Cel:** Analiza wzorców błędów i postępów w celu aktualizacji bazy wektorowej `pgvector`.
-- **Trigger:** Zakończenie sesji tablicy, zmiana zadania lub oznaczenie zadania jako ukończone.
-- **Zadanie:**
-  1. Zbiera wykryte w trakcie sesji pomyłki i pokonane trudności.
-  2. Generuje semantyczny opis nowego wzorca (np. *"Często zapomina o dziedzinie przy pierwiastkach"*).
-  3. Tworzy embedding wektorowy (np. 1536 dim) i wykonuje `UPSERT` do tabeli `student_longterm_memory`.
+## 6. Konwencje Nazewnictwa i Struktura Projektu
+
+- **Ścieżki i routing:** Język angielski (`/dashboard`, `/canvas/[id]`, `/templates`, `/settings`, `/onboarding`).
+- **Komponenty:** Podział domenowy:
+  - `@/components/canvas/` – Canvas `tldraw`, toolbar, live HUD, adnotacje/dymki.
+  - `@/components/chat/` – Panel mentora, renderowanie KaTeX/LaTeX, szybkie akcje.
+  - `@/components/dashboard/` – Projekty, szablony, statystyki ucznia.
+  - `@/components/onboarding/` – Kreator pierwszego wejścia (wybór przedmiotów, styl AI).
+  - `@/components/ui/` – Komponenty bazowe `shadcn/ui`.
+- **Moduły logiki:**
+  - `@/lib/ai/` – Klient OpenRouter, prompty agentów (Sentry, Tutor, Reflector), pipeline OCR/LaTeX.
+  - `@/lib/db/` – Schemat bazy, migracje, zapytania `pgvector` similarity search.
+  - `@/lib/canvas/` – Helpery tldraw, ekstrakcja bounding box, eksport wektorów do wycinka.
