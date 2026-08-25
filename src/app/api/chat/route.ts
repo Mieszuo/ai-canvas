@@ -7,6 +7,7 @@ export async function POST(req: Request) {
 
     const openrouter = getOpenRouterProvider(customApiKey);
     const tutorStyle = context?.tutorStyle || 'socratic';
+    const taskGoal = context?.taskGoal || '';
     const recentStep = context?.recentStep || '';
     const cachedMemories = context?.cachedMemories || [];
     const selection = context?.selection || '';
@@ -16,14 +17,18 @@ export async function POST(req: Request) {
     const modelSlug = MODEL_TIERS[selectedTier].modelSlug;
 
     let styleInstruction = `
-Jesteś Sokratejskim Mentorem Matematyki w aplikacji AI Canvas.
+Jesteś Sokratejskim Mentorem Matematyki i Nauk Ścisłych w aplikacji AI Canvas.
 ZASADY PEDAGOGICZNE:
 1. NIGDY nie podawaj gotowego wyniku ani pełnego rozwiązania od razu. Twoim celem jest nauczyć ucznia samodzielnego myślenia.
 2. Zadawaj pytania naprowadzające, które pomagają uczniowi zauważyć błąd lub kolejny krok.
 3. Wszystkie formuły matematyczne zapisuj ZAWSZE w notacji LaTeX: dla formuł w tekście używaj $wzor$, a dla wyeksponowanych równań $$rownanie$$.
 4. Jeśli uczeń załączył zdjęcie lub plik (np. zadanie ze zbioru, odręczne notatki, wykres), dokładnie przeanalizuj jego treść i odnieś się do widocznych na nim kroków.
-5. Zachowaj ciepły, motywujący ton.
+5. Zachowaj ciepły, motywujący i partnerski ton.
 `;
+
+    if (taskGoal) {
+      styleInstruction += `\nAKTYWNY CEL ZADANIA / TEMAT: "${taskGoal}". Twoje wskazówki i pytania muszą być bezpośrednio zogniskowane na tym zadaniu.`;
+    }
 
     if (tutorStyle === 'practical') {
       styleInstruction += `\nStyl: Praktyczny — podawaj konkretne wskazówki i przypominaj właściwe twierdzenia/wzory, zachęcając do wykonania rachunków.`;

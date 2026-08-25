@@ -12,6 +12,8 @@ import {
   Loader2,
   Paperclip,
   Image as ImageIcon,
+  Target,
+  Edit3,
 } from 'lucide-react';
 import { KatexRenderer } from './KatexRenderer';
 import { reconstructReasoningChain } from '../../lib/ai/explain-work';
@@ -36,6 +38,8 @@ export interface AttachedFile {
 export interface TutorPanelProps {
   isOpen: boolean;
   onClose: () => void;
+  taskGoal?: string;
+  onSetTaskGoal?: (goal: string) => void;
   recentSteps?: StepContext[];
   cachedMemories?: StudentMemory[];
   initialContextHint?: string;
@@ -44,6 +48,8 @@ export interface TutorPanelProps {
 export const TutorPanel: React.FC<TutorPanelProps> = ({
   isOpen,
   onClose,
+  taskGoal,
+  onSetTaskGoal,
   recentSteps = [],
   cachedMemories = [],
   initialContextHint,
@@ -52,8 +58,9 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     {
       id: 'welcome',
       role: 'assistant',
-      content:
-        'Cześć! Jestem Twoim Sokratejskim Mentorem AI. Pisz na tablicy, załączaj zdjęcia zadań lub zadawaj pytania, a ja będę Ci towarzyszyć. W czym mogę pomóc?',
+      content: taskGoal
+        ? `Cześć! Pracujemy nad zadaniem: **${taskGoal}**.\nPisz swoje obliczenia na tablicy, a ja będę weryfikować Twój tok rozumowania na bieżąco!`
+        : 'Cześć! Jestem Twoim Mentorem AI.\nWpisz treść zadania, nad którym pracujesz (lub załącz zdjęcie ze zbioru zadań), a będę czuwać nad Twoimi krokami na tablicy!',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -61,6 +68,8 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [selectedTier, setSelectedTier] = useState<ModelTier>('fast');
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
+  const [isEditingGoal, setIsEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState(taskGoal || '');
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -130,6 +139,22 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleSaveGoal = () => {
+    setIsEditingGoal(false);
+    if (onSetTaskGoal && goalInput.trim()) {
+      onSetTaskGoal(goalInput.trim());
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `goal-set-${Date.now()}`,
+          role: 'assistant',
+          content: `🎯 Ustawiono cel zadania: **${goalInput.trim()}**.\nMożesz teraz pisać lub szkicować kolejne kroki na tablicy!`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    }
+  };
+
   const handleSendMessage = async (textToSend?: string, isExplainAction?: boolean) => {
     const text = (textToSend || input).trim();
     if ((!text && attachedFiles.length === 0) || isLoading) return;
@@ -178,6 +203,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         body: JSON.stringify({
           messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
           context: {
+            taskGoal,
             recentStep: latestLatex,
             selection: selectionText,
             cachedMemories,
@@ -241,26 +267,70 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   return (
     <aside className="w-80 md:w-96 h-full bg-white border-l border-slate-200 flex flex-col shadow-2xl z-30 animate-in slide-in-from-right duration-200">
       {/* 1. Header */}
-      <div className="p-4 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 bg-blue-600 text-white rounded-lg shadow-sm">
-            <Bot className="w-4 h-4" />
+      <div className="p-3.5 border-b border-slate-200 bg-slate-50/90 flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 bg-blue-600 text-white rounded-lg shadow-sm">
+              <Bot className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-xs font-bold text-slate-800">Sokratejski Mentor AI</h2>
+              <span className="text-[10px] text-slate-500 flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5 text-blue-500" />
+                Wspólny kontekst z Live Canvas
+              </span>
+            </div>
           </div>
-          <div>
-            <h2 className="text-xs font-bold text-slate-800">Sokratejski Mentor AI</h2>
-            <span className="text-[10px] text-slate-500 flex items-center gap-1">
-              <Sparkles className="w-2.5 h-2.5 text-blue-500" />
-              Metoda Sokratejska
-            </span>
-          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition cursor-pointer"
+            title="Zamknij panel"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition cursor-pointer"
-          title="Zamknij panel"
-        >
-          <X className="w-4 h-4" />
-        </button>
+
+        {/* Active Task Goal Pill / Setup inside Chat */}
+        <div className="p-2 bg-blue-50/70 border border-blue-200 rounded-xl flex items-center justify-between text-xs">
+          {isEditingGoal ? (
+            <div className="flex items-center gap-1.5 w-full">
+              <input
+                type="text"
+                autoFocus
+                value={goalInput}
+                onChange={(e) => setGoalInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSaveGoal()}
+                placeholder="Podaj treść zadania..."
+                className="flex-1 px-2 py-1 bg-white border border-blue-300 rounded-lg text-xs focus:outline-none"
+              />
+              <button
+                onClick={handleSaveGoal}
+                className="px-2 py-1 bg-blue-600 text-white rounded-lg text-[11px] font-bold"
+              >
+                Zapisz
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-1.5 truncate">
+                <Target className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span className="truncate text-[11px] font-semibold text-blue-950">
+                  {taskGoal ? `Zadanie: ${taskGoal}` : 'Nie podano zadania'}
+                </span>
+              </div>
+              <button
+                onClick={() => {
+                  setGoalInput(taskGoal || '');
+                  setIsEditingGoal(true);
+                }}
+                className="p-1 text-blue-600 hover:bg-blue-100 rounded-lg transition cursor-pointer"
+                title="Zmień cel zadania"
+              >
+                <Edit3 className="w-3 h-3" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* 2. Messages List */}
@@ -307,7 +377,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               ) : (
                 <div className="flex items-center gap-1.5 text-slate-400 py-1">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                  <span className="text-[11px]">Generuję odpowiedź...</span>
+                  <span className="text-[11px]">Mentor myśli...</span>
                 </div>
               )}
               <span
@@ -339,7 +409,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           Co tutaj zrobiłem?
         </button>
         <button
-          onClick={() => handleSendMessage('Co powinienem zrobić jako kolejny krok?')}
+          onClick={() => handleSendMessage('Co powinienem zrobić jako kolejny krok w tym zadaniu?')}
           className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-full text-[11px] text-slate-700 hover:text-blue-700 transition shadow-2xs font-medium cursor-pointer"
         >
           <Lightbulb className="w-3 h-3 text-amber-600" />
@@ -347,7 +417,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         </button>
       </div>
 
-      {/* 4. Attached Image Thumbnail Preview Strip (before sending) */}
+      {/* 4. Attached Image Thumbnail Preview Strip */}
       {attachedFiles.length > 0 && (
         <div className="p-3 bg-blue-50/70 border-t border-blue-200/80 flex items-center gap-3 overflow-x-auto">
           {attachedFiles.map((file, idx) => (
@@ -363,7 +433,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               />
               <div className="px-2 max-w-28 text-left">
                 <p className="text-[11px] font-bold text-slate-800 truncate">{file.name}</p>
-                <span className="text-[9px] text-blue-600 font-semibold">Podgląd zdjęcia</span>
+                <span className="text-[9px] text-blue-600 font-semibold">Podgląd zadania</span>
               </div>
               <button
                 type="button"
@@ -378,7 +448,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         </div>
       )}
 
-      {/* 5. Input Box & Bottom Toolbar (with Model Selector under text field) */}
+      {/* 5. Input Box & Bottom Toolbar */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -399,7 +469,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Zadaj pytanie lub załącz zdjęcie zadania..."
+          placeholder="Wpisz treść zadania lub zadaj pytanie..."
           className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1.5 focus:ring-blue-500 transition"
         />
 
@@ -411,12 +481,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg border border-slate-200 transition cursor-pointer"
-              title="Załącz zdjęcie zadania"
+              title="Załącz zdjęcie zadania ze zbioru lub notatek"
             >
               <Paperclip className="w-3.5 h-3.5" />
             </button>
 
-            {/* Model Tier Selector (Pod polem tekstowym) */}
+            {/* Model Tier Selector */}
             <div className="flex p-0.5 bg-slate-100 rounded-lg text-[10px] font-semibold text-slate-600 border border-slate-200">
               {(['fast', 'medium', 'pro'] as ModelTier[]).map((tier) => (
                 <button

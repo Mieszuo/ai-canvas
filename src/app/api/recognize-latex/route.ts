@@ -8,28 +8,37 @@ export async function POST(req: Request) {
     const openrouter = getOpenRouterProvider(customApiKey);
 
     const systemPrompt = `
-Jesteś precyzyjnym systemem rozpoznawania pisma matematycznego (Math OCR to LaTeX).
-Twoim zadaniem jest zamiana odręcznych zapisków lub rysunku na czysty kod LaTeX.
+Jesteś precyzyjnym multimodalnym systemem odczytu pisma i rysunków z tablicy edukacyjnej (Math & Text OCR).
+Twoim zadaniem jest dokładne odczytanie tego, co uczeń napisał lub narysował na tablicy.
 
-ZASADY:
-1. Zwróć TYLKO czystą formułę LaTeX (np. "2x + 3 = 7", "\\frac{a}{b} = c", "x^2 - 4 = 0").
-2. NIE dodawaj znaczników Markdown, słów wstępnych ani formatowania w stylu \`\`\`latex.
-3. Jeśli zapis jest niejednoznaczny lub pusty, zwróć pusty ciąg.
+ZASADY ROZPOZNAWANIA:
+1. Jeśli uczeń napisał ZWYKŁY TEKST w języku polskim (np. "Chcę zrobić zadanie z potęg", "Ile to jest...", "Zadanie 1"):
+   - Zwróć DOKŁADNIE ten tekst w języku polskim. NIE próbuj na siłę zamieniać go na LaTeX ani bezsensowne znaki.
+2. Jeśli uczeń napisał FORMUŁĘ MATEMATYCZNĄ lub RÓWNANIE (np. "7 + 5 = ?", "2x + 3 = 7", "\\frac{1}{2}"):
+   - Zwróć czystą formułę matematyczną / kod LaTeX.
+3. Jeśli uczeń narysował SCHEMAT LUB RYSUNEK GEOMETRYCZNY (np. trójkąt, wykres, układ współrzędnych):
+   - Zwróć krótki opis rysunku w nawiasie kwadratowym, np. "[Rysunek: Trójkąt prostokątny]".
+4. Zwróć odpowiedź TYLKO w formacie JSON:
+   {
+     "type": "text" | "math" | "diagram" | "question",
+     "content": "Odczytana treść",
+     "latex": "Formuła LaTeX jeśli to matematyka, w przeciwnym razie puste"
+   }
 `;
 
     let promptContent: any[] = [];
 
     if (imageBase64) {
       promptContent = [
-        { type: 'text', text: 'Rozpoznaj formułę matematyczną z tego rysunku i zwróć wyłącznie kod LaTeX:' },
+        { type: 'text', text: 'Odczytaj dokładnie treść z tego odręcznego zapisu/rysunku na tablicy i zwróć JSON:' },
         { type: 'image', image: imageBase64 },
       ];
     } else if (rawText) {
       promptContent = [
-        { type: 'text', text: `Przekształć ten tekst na czysty zapis LaTeX: "${rawText}"` },
+        { type: 'text', text: `Sklasyfikuj i znormalizuj tę treść: "${rawText}"` },
       ];
     } else {
-      return Response.json({ latex: '' });
+      return Response.json({ type: 'text', content: '', latex: '' });
     }
 
     const result = await generateText({
@@ -44,10 +53,22 @@ ZASADY:
       temperature: 0.1,
     });
 
-    const cleanLatex = result.text.replace(/```latex|```|^\$+|\$+$/g, '').trim();
-
-    return Response.json({ latex: cleanLatex });
+    try {
+      const cleanJson = result.text.replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(cleanJson);
+      return Response.json(parsed);
+    } catch {
+      const raw = result.text.trim();
+      return Response.json({
+        type: 'text',
+        content: raw,
+        latex: raw.includes('=') || /[\d+*^/-]/.test(raw) ? raw : '',
+      });
+    }
   } catch (error: any) {
-    return Response.json({ latex: '', error: error?.message }, { status: 200 });
+    return Response.json(
+      { type: 'text', content: '', latex: '', error: error?.message },
+      { status: 200 }
+    );
   }
 }

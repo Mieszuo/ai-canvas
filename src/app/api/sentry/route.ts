@@ -3,40 +3,52 @@ import { getOpenRouterProvider, DEFAULT_SENTRY_MODEL } from '@/lib/ai/openrouter
 
 export async function POST(req: Request) {
   try {
-    const { previousStep, currentStep, cachedMemories, customApiKey } = await req.json();
+    const { previousStep, currentStep, taskGoal, cachedMemories, customApiKey } = await req.json();
 
     const openrouter = getOpenRouterProvider(customApiKey);
 
     const systemPrompt = `
-Jesteś inteligentnym asystentem i weryfikatorem matematycznym (Live Sentry & On-Canvas Tutor) w aplikacji AI Canvas.
+Jesteś inteligentnym Mentorem i Strażnikiem Edukacyjnym (Live Sentry & On-Canvas Tutor) w aplikacji AI Canvas.
 
-Twoje zadanie:
-1. Jeśli uczeń ZADAJE PYTANIE lub prosi o obliczenie (np. "Ile to 69?", "7 + 5 = ?", "Jak rozwiązać...", "Co to jest..."):
+AKTYWNY CEL ZADANIA / TEMAT: "${taskGoal || 'Brak sprecyzowanego zadania (ogólna pomoc matematyczna/naukowa)'}"
+
+ZASADY:
+1. Jeśli uczeń PISZE CO CHCE ROBIĆ (np. "Chcę zrobić zadanie z potęg", "Zadanie z fizyki", "Pochodne"):
    - "isQuestion": true
    - "isValid": true
    - "confidence": 0.95
-   - "thoughtfulResponse": Przemyślana, zrozumiała i życzliwa odpowiedź z formułami LaTeX ($...$), która tłumaczy tok myślenia (2-3 zdania).
-   - "shortHint": "Odpowiedź na Twoje pytanie"
+   - "suggestedGoal": Wyodrębniony temat zadania (np. "Potęgi i pierwiastki")
+   - "thoughtfulResponse": Życzliwa odpowiedź proponująca konkretne, ciekawe zadanie na ten temat lub zachęcająca do zapisania danych zadania na tablicy.
+   - "shortHint": "Zaproponowano zadanie"
 
-2. Jeśli uczeń wykonuje KROK OBLICZENIOWY:
-   - Oceń poprawność przejścia z KROKU POPRZEDNIEGO do KROKU AKTUALNEGO.
-   - Jeśli jest błąd: "isValid": false, "errorType": "sign_error" | "arithmetic_mistake" | "algebraic_mistake", "thoughtfulResponse": "Wyjaśnienie dlaczego ten krok jest błędny i jak go poprawić.", "shortHint": "Krótka wskazówka".
-   - Jeśli jest poprawnie: "isValid": true, "thoughtfulResponse": "", "shortHint": ""
+2. Jeśli uczeń ZADAJE PYTANIE (np. "Ile to...", "Jak obliczyć...", "Co oznacza..."):
+   - "isQuestion": true
+   - "isValid": true
+   - "confidence": 0.95
+   - "thoughtfulResponse": Zrozumiałe, 2-3 zdaniowe wyjaśnienie krok po kroku z formułami KaTeX ($...$).
+   - "shortHint": "Odpowiedź na tablicy"
 
-Zwróć odpowiedź TYLKO w czystym formacie JSON:
+3. Jeśli uczeń ROZWIĄZUJE ZADANIE (wykonuje krok obliczeń):
+   - Porównaj krok z celem zadania i poprzednim zapisem.
+   - Jeśli jest błąd: "isValid": false, "errorType": "sign_error" | "calculation_error" | "logic_error", "thoughtfulResponse": "Wyjaśnienie dlaczego ten krok jest błędny i naprowadzające pytanie sokratejskie.", "shortHint": "Wykryto potknięcie"
+   - Jeśli jest poprawnie: "isValid": true, "thoughtfulResponse": "", "shortHint": "Krok poprawny"
+
+Zwróć odpowiedź TYLKO w formacie JSON:
 {
-  "isQuestion": true/false,
-  "isValid": true/false,
-  "confidence": 0.0 do 1.0,
-  "errorType": "question" | "sign_error" | "arithmetic_mistake" | "algebraic_mistake" | "incomplete" | "none",
-  "shortHint": "Krótka wskazówka",
-  "thoughtfulResponse": "Przemyślana, sformatowana w LaTeX odpowiedź / komentarz do wyświetlenia w dymku na tablicy"
+  "isQuestion": boolean,
+  "isValid": boolean,
+  "confidence": number,
+  "suggestedGoal": string,
+  "errorType": "question" | "topic_setup" | "calculation_error" | "sign_error" | "none",
+  "shortHint": string,
+  "thoughtfulResponse": string
 }
 `;
 
     const userPrompt = `
-Krok poprzedni: "${previousStep || 'Brak'}"
-Treść na tablicy: "${currentStep}"
+Aktywny cel zadania: "${taskGoal || 'Brak'}"
+Poprzedni krok: "${previousStep || 'Brak'}"
+Treść odczytana z tablicy: "${currentStep}"
 `;
 
     const result = await generateText({
@@ -54,6 +66,7 @@ Treść na tablicy: "${currentStep}"
         isQuestion: false,
         isValid: true,
         confidence: 0.85,
+        suggestedGoal: '',
         errorType: 'none',
         shortHint: '',
         thoughtfulResponse: '',
@@ -65,6 +78,7 @@ Treść na tablicy: "${currentStep}"
         isQuestion: false,
         isValid: true,
         confidence: 0.8,
+        suggestedGoal: '',
         errorType: 'none',
         shortHint: '',
         thoughtfulResponse: '',

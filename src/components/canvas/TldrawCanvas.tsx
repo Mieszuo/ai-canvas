@@ -18,6 +18,8 @@ import type { StudentMemory } from '../../lib/types/memory';
 export interface TldrawCanvasProps {
   projectId: string;
   initialTitle?: string;
+  taskGoal?: string;
+  onSetTaskGoal?: (goal: string) => void;
   cachedMemories?: StudentMemory[];
   onOpenChatWithContext?: (context: { lastLatex?: string; hint?: string }) => void;
   isChatOpen: boolean;
@@ -28,6 +30,8 @@ export interface TldrawCanvasProps {
 export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
   projectId,
   initialTitle = 'Równania i obliczenia',
+  taskGoal,
+  onSetTaskGoal,
   cachedMemories = [],
   onOpenChatWithContext,
   isChatOpen,
@@ -135,7 +139,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           ? localStorage.getItem('ai_canvas_openrouter_key') || undefined
           : undefined;
 
-      // If freehand draw shape without text, recognize math via SVG / Vision OCR
+      // If freehand draw shape without text, recognize content via Vision OCR
       if (latestShape.type === 'draw' && !rawFormula) {
         setHudStatus('thinking');
         try {
@@ -153,8 +157,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
             });
 
             const ocrData = await res.json();
-            if (ocrData.latex) {
-              rawFormula = ocrData.latex;
+            if (ocrData.content) {
+              rawFormula = ocrData.latex || ocrData.content;
             }
           }
         } catch {
@@ -177,68 +181,50 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           ? recentStepsRef.current[recentStepsRef.current.length - 1].latex
           : undefined;
 
-      // Detect if user wrote a question or inquiry (e.g. "?", "Ile to", "Jak", "Co to", "A1")
-      const isQuestionOrInquiry =
-        rawFormula.includes('?') ||
-        /^(ile|jak|co|czy|wyjaśnij|oblicz|pomóż)\b/i.test(rawFormula.trim());
-
       setHudStatus('thinking');
 
+      // Consult OpenRouter Live Sentry & Mentor with Task Goal Context
       let evalResult: {
         hasError: boolean;
         isQuestion?: boolean;
         shortHint?: string;
+        suggestedGoal?: string;
         thoughtfulResponse?: string;
         confidence: number;
       };
 
-      if (isQuestionOrInquiry) {
-        // Consult OpenRouter Live Sentry & Mentor for thoughtful on-canvas explanation
-        try {
-          const res = await fetch('/api/sentry', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              previousStep: prevStep,
-              currentStep: rawFormula,
-              cachedMemories,
-              customApiKey,
-            }),
-          });
-          const data = await res.json();
-          evalResult = {
-            hasError: false,
-            isQuestion: true,
-            shortHint: data.shortHint || 'Odpowiedź na tablicy',
-            thoughtfulResponse: data.thoughtfulResponse || `Odpowiedź na Twoje pytanie "${rawFormula}".`,
-            confidence: data.confidence || 0.95,
-          };
-        } catch {
-          evalResult = {
-            hasError: false,
-            isQuestion: true,
-            shortHint: 'Odpowiedź na tablicy',
-            thoughtfulResponse: `Przeanalizowałem Twój zapis: "${rawFormula}". W czym mogę Ci jeszcze pomóc?`,
-            confidence: 0.9,
-          };
-        }
-      } else {
-        // Deterministic algebraic/arithmetic check
-        const detResult = await sentryEvaluatorRef.current.evaluate({
-          previousStep: prevStep,
-          currentStep: rawFormula,
-          cachedMemories,
-          bbox,
+      try {
+        const res = await fetch('/api/sentry', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            previousStep: prevStep,
+            currentStep: rawFormula,
+            taskGoal,
+            cachedMemories,
+            customApiKey,
+          }),
         });
-
+        const data = await res.json();
         evalResult = {
-          hasError: detResult.hasError,
+          hasError: !data.isValid,
+          isQuestion: data.isQuestion,
+          suggestedGoal: data.suggestedGoal,
+          shortHint: data.shortHint || (data.isValid ? 'Krok poprawny' : 'Wskazówka'),
+          thoughtfulResponse: data.thoughtfulResponse || '',
+          confidence: data.confidence || 0.9,
+        };
+
+        if (data.suggestedGoal && onSetTaskGoal && !taskGoal) {
+          onSetTaskGoal(data.suggestedGoal);
+        }
+      } catch {
+        evalResult = {
+          hasError: false,
           isQuestion: false,
-          shortHint: detResult.shortHint,
-          thoughtfulResponse: detResult.shortHint
-            ? `Wskazówka do kroku: ${detResult.shortHint}\nZwróć uwagę na relację między $${prevStep || ''}$ a $${rawFormula}$.`
-            : undefined,
-          confidence: detResult.confidence,
+          shortHint: 'Zarejestrowano krok',
+          thoughtfulResponse: '',
+          confidence: 0.85,
         };
       }
 
@@ -261,29 +247,9 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         onRecentStepsChange(updatedSteps);
       }
 
-      if (evalResult.isQuestion && evalResult.thoughtfulResponse) {
-        // Place on-canvas Thoughtful Mentor Answer Card
-        setHudStatus('idle');
-        setCurrentHint(evalResult.shortHint);
-
-        const newMarker: CanvasMarker = {
-          id: `answer-${Date.now()}`,
-          x: bbox.x,
-          y: bbox.y,
-          bbox,
-          formula: displayFormula,
-          type: 'answer',
-          isQuestion: true,
-          label: 'Odpowiedź Mentora AI',
-          errorTitle: 'Odpowiedź Mentora AI',
-          tooltipText: evalResult.shortHint || 'Odpowiedź Mentora',
-          thoughtfulResponse: evalResult.thoughtfulResponse,
-          createdAt: Date.now(),
-        };
-        setMarkers([newMarker]);
-      } else if (evalResult.hasError && evalResult.shortHint) {
-        // Place on-canvas Error Highlighter & Speech Callout
-        setHudStatus('hint');
+      if (evalResult.thoughtfulResponse && evalResult.thoughtfulResponse.trim().length > 0) {
+        // Place on-canvas Thoughtful Mentor Answer/Hint Card
+        setHudStatus(evalResult.hasError ? 'hint' : 'idle');
         setCurrentHint(evalResult.shortHint);
 
         const newMarker: CanvasMarker = {
@@ -292,14 +258,18 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           y: bbox.y,
           bbox,
           formula: displayFormula,
-          type: 'hint',
-          label: 'Wskazówka AI',
-          errorTitle: 'Potknięcie w obliczeniach',
-          tooltipText: evalResult.shortHint,
+          type: evalResult.isQuestion ? 'answer' : evalResult.hasError ? 'hint' : 'answer',
+          isQuestion: evalResult.isQuestion,
+          label: evalResult.isQuestion ? 'Odpowiedź Mentora AI' : 'Wskazówka AI',
+          errorTitle: evalResult.isQuestion ? 'Odpowiedź Mentora AI' : 'Wskazówka do zadania',
+          tooltipText: evalResult.shortHint || 'Wskazówka Mentora',
           thoughtfulResponse: evalResult.thoughtfulResponse,
           createdAt: Date.now(),
         };
         setMarkers([newMarker]);
+      } else if (evalResult.hasError) {
+        setHudStatus('hint');
+        setCurrentHint(evalResult.shortHint);
       } else {
         setHudStatus('ok');
         setCurrentHint(undefined);
@@ -312,7 +282,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         isEvaluatingRef.current = false;
       }, 400);
     }
-  }, [isLiveActive, cachedMemories, projectId, title, supabase.auth, onRecentStepsChange]);
+  }, [isLiveActive, cachedMemories, projectId, title, taskGoal, onSetTaskGoal, supabase.auth, onRecentStepsChange]);
 
   // Debounced trigger for canvas changes (1400ms)
   const { trigger: debouncedTrigger } = useStrokeDebounce(handleCanvasActivity, 1400);
@@ -348,9 +318,11 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
 
   return (
     <div className="flex flex-col w-full h-screen bg-white relative overflow-hidden">
-      {/* Top Bar */}
+      {/* Top Bar with Task Goal Pill & Live AI */}
       <CanvasTopBar
         title={title}
+        taskGoal={taskGoal}
+        onSetTaskGoal={onSetTaskGoal}
         isLiveActive={isLiveActive}
         onToggleLive={handleToggleLive}
         isChatOpen={isChatOpen}

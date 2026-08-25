@@ -13,21 +13,38 @@ const TldrawCanvas = dynamic(
 
 export default function CanvasPage({ params }: { params: Promise<{ id: string }> }) {
   const [resolvedParams, setResolvedParams] = React.useState<{ id: string } | null>(null);
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(true); // Default open on new board to set up goal
+  const [taskGoal, setTaskGoal] = useState<string>('');
   const [initialContextHint, setInitialContextHint] = useState<string | undefined>();
   const [recentSteps, setRecentSteps] = useState<StepContext[]>([]);
 
   useEffect(() => {
-    params.then(setResolvedParams);
+    params.then((p) => {
+      setResolvedParams(p);
 
-    // Restore chat open state from localStorage
-    if (typeof window !== 'undefined') {
-      const savedChat = localStorage.getItem('ai_canvas_chat_open');
-      if (savedChat === 'true') {
-        setIsChatOpen(true);
+      if (typeof window !== 'undefined') {
+        const savedGoal = localStorage.getItem(`ai_canvas_task_goal_${p.id}`);
+        if (savedGoal) {
+          setTaskGoal(savedGoal);
+        }
+
+        const savedChat = localStorage.getItem('ai_canvas_chat_open');
+        if (savedChat !== null) {
+          setIsChatOpen(savedChat === 'true');
+        } else {
+          // If fresh session without task, keep chat open to welcome the student
+          setIsChatOpen(!savedGoal);
+        }
       }
-    }
+    });
   }, [params]);
+
+  const handleSetTaskGoal = (goal: string) => {
+    setTaskGoal(goal);
+    if (resolvedParams && typeof window !== 'undefined') {
+      localStorage.setItem(`ai_canvas_task_goal_${resolvedParams.id}`, goal);
+    }
+  };
 
   const handleToggleChat = () => {
     setIsChatOpen((prev) => {
@@ -39,7 +56,7 @@ export default function CanvasPage({ params }: { params: Promise<{ id: string }>
     });
   };
 
-  const handleOpenChatWithContext = (context: { hint?: string }) => {
+  const handleOpenChatWithContext = (context: { hint?: string; lastLatex?: string }) => {
     setInitialContextHint(context.hint);
     setIsChatOpen(true);
     if (typeof window !== 'undefined') {
@@ -60,6 +77,8 @@ export default function CanvasPage({ params }: { params: Promise<{ id: string }>
       <div className="flex-1 relative h-full">
         <TldrawCanvas
           projectId={resolvedParams.id}
+          taskGoal={taskGoal}
+          onSetTaskGoal={handleSetTaskGoal}
           isChatOpen={isChatOpen}
           onToggleChat={handleToggleChat}
           onOpenChatWithContext={handleOpenChatWithContext}
@@ -76,6 +95,8 @@ export default function CanvasPage({ params }: { params: Promise<{ id: string }>
               localStorage.setItem('ai_canvas_chat_open', 'false');
             }
           }}
+          taskGoal={taskGoal}
+          onSetTaskGoal={handleSetTaskGoal}
           recentSteps={recentSteps}
           initialContextHint={initialContextHint}
         />
