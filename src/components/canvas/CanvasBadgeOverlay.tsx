@@ -62,7 +62,9 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
     <div className="absolute inset-0 pointer-events-none overflow-hidden z-20 select-none">
       {markers.map((marker) => {
         // Convert page coordinates to screen coordinates
-        const screenPos = editor.pageToScreen({ x: marker.x, y: marker.y });
+        const targetX = marker.bbox ? marker.bbox.x : marker.x;
+        const targetY = marker.bbox ? marker.bbox.y : marker.y;
+        const screenPos = editor.pageToScreen({ x: targetX, y: targetY });
         const bboxWidth = (marker.bbox?.width || 140) * zoom;
         const bboxHeight = (marker.bbox?.height || 50) * zoom;
 

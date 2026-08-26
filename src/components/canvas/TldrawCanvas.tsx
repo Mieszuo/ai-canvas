@@ -149,7 +149,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     setHudStatus('analyzing');
 
     try {
-      // Find recently updated shapes
+      // Collect all drawing and text shapes
       const mathShapes = allShapes.filter(
         (s) => s.type === 'text' || s.type === 'geo' || s.type === 'note' || s.type === 'draw'
       );
@@ -159,24 +159,50 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         return;
       }
 
-      const latestShape = mathShapes[mathShapes.length - 1];
-      let rawFormula = (latestShape.props as { text?: string }).text || '';
+      // Compute unified cluster bounding box across all active shapes on canvas
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+
+      for (const shape of mathShapes) {
+        const b = editor.getShapePageBounds(shape);
+        if (b) {
+          minX = Math.min(minX, b.x);
+          minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x + b.w);
+          maxY = Math.max(maxY, b.y + b.h);
+        }
+      }
+
+      const clusterBbox =
+        isFinite(minX) && isFinite(minY) && maxX > minX && maxY > minY
+          ? {
+              x: minX - 10,
+              y: minY - 10,
+              width: maxX - minX + 20,
+              height: maxY - minY + 20,
+            }
+          : { x: 200, y: 200, width: 160, height: 50 };
 
       const customApiKey =
         typeof window !== 'undefined'
           ? localStorage.getItem('ai_canvas_openrouter_key') || undefined
           : undefined;
 
-      // If freehand draw shape without text, recognize content via Vision OCR
-      if (latestShape.type === 'draw' && !rawFormula) {
+      const drawShapeIds = mathShapes.filter((s) => s.type === 'draw').map((s) => s.id);
+      let rawFormula = '';
+
+      // If freehand drawn strokes exist, export ALL drawn strokes together
+      if (drawShapeIds.length > 0) {
         setHudStatus('thinking');
         try {
-          const drawShapeIds = mathShapes.filter((s) => s.type === 'draw').map((s) => s.id);
-          const svgResult = await editor.getSvgElement(drawShapeIds.slice(-5));
+          const svgResult = await editor.getSvgElement(drawShapeIds);
 
           if (svgResult?.svg) {
             const svgString = new XMLSerializer().serializeToString(svgResult.svg);
-            const svgBase64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
+            const svgBase64 =
+              'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
 
             const res = await fetch('/api/recognize-latex', {
               method: 'POST',
@@ -192,17 +218,15 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         } catch {
           // Fallback if offline
         }
+      } else {
+        const latestShape = mathShapes[mathShapes.length - 1];
+        rawFormula = (latestShape.props as { text?: string }).text || '';
       }
 
       if (!rawFormula.trim()) {
         setHudStatus('idle');
         return;
       }
-
-      const bounds = editor.getShapePageBounds(latestShape);
-      const bbox = bounds
-        ? { x: bounds.x, y: bounds.y, width: bounds.w, height: bounds.h }
-        : { x: 200, y: 200, width: 140, height: 40 };
 
       const prevStep =
         recentStepsRef.current.length > 0
@@ -265,7 +289,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         timestamp: Date.now(),
         latex: rawFormula,
         textContent: rawFormula,
-        bbox,
+        bbox: clusterBbox,
         confidence: evalResult.confidence,
       };
 
@@ -276,15 +300,15 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       }
 
       if (evalResult.thoughtfulResponse && evalResult.thoughtfulResponse.trim().length > 0) {
-        // Place on-canvas Thoughtful Mentor Answer/Hint Card
+        // Place on-canvas Thoughtful Mentor Answer/Hint Card precisely at clusterBbox
         setHudStatus(evalResult.hasError ? 'hint' : 'idle');
         setCurrentHint(evalResult.shortHint);
 
         const newMarker: CanvasMarker = {
           id: `marker-${Date.now()}`,
-          x: bbox.x,
-          y: bbox.y,
-          bbox,
+          x: clusterBbox.x,
+          y: clusterBbox.y,
+          bbox: clusterBbox,
           formula: displayFormula,
           type: evalResult.isQuestion ? 'answer' : evalResult.hasError ? 'hint' : 'answer',
           isQuestion: evalResult.isQuestion,
