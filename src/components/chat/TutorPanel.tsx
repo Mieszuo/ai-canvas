@@ -16,6 +16,15 @@ import {
   Image as ImageIcon,
   Target,
   Edit3,
+  Copy,
+  Check,
+  RotateCcw,
+  Mic,
+  MicOff,
+  ArrowDown,
+  Trash2,
+  HelpCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import { KatexRenderer } from './KatexRenderer';
 import { reconstructReasoningChain } from '../../lib/ai/explain-work';
@@ -34,8 +43,9 @@ export interface ChatMessage {
 
 export interface AttachedFile {
   name: string;
-  data: string; // Base64 data URL
   type: string;
+  size: number;
+  data: string; // Base64 data URL
 }
 
 export interface TutorPanelProps {
@@ -48,6 +58,116 @@ export interface TutorPanelProps {
   cachedMemories?: StudentMemory[];
   initialContextHint?: string;
 }
+
+/**
+ * Copy Message to clipboard with instant visual feedback
+ */
+const CopyMessageButton: React.FC<{ text: string }> = ({ text }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Copy failed:', err);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleCopy}
+      className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 transition-all duration-150 cursor-pointer flex items-center gap-1 text-[10px]"
+      title={copied ? 'Skopiowano do schowka!' : 'Kopiuj treść'}
+    >
+      {copied ? (
+        <>
+          <Check className="w-3 h-3 text-emerald-600" />
+          <span className="text-emerald-600 font-semibold">Skopiowano</span>
+        </>
+      ) : (
+        <>
+          <Copy className="w-3 h-3" />
+          <span>Kopiuj</span>
+        </>
+      )}
+    </button>
+  );
+};
+
+/**
+ * Speech Recognition Dictate Button (Web Speech API)
+ */
+const DictateButton: React.FC<{ onTranscript: (text: string) => void }> = ({ onTranscript }) => {
+  const [isSupported, setIsSupported] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    setIsSupported(Boolean(SpeechRecognition));
+  }, []);
+
+  const toggleListening = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'pl-PL';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      if (transcript) {
+        onTranscript(transcript);
+      }
+    };
+
+    recognition.onerror = () => {
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+    }
+  };
+
+  if (!isSupported) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={toggleListening}
+      className={`p-1.5 rounded-lg transition-all duration-150 cursor-pointer ${
+        isListening
+          ? 'bg-red-100 text-red-600 ring-2 ring-red-400 animate-pulse'
+          : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+      }`}
+      title={isListening ? 'Zatrzymaj nagrywanie' : 'Dyktuj głosem (PL)'}
+    >
+      {isListening ? <MicOff className="w-4 h-4 text-red-600" /> : <Mic className="w-4 h-4" />}
+    </button>
+  );
+};
 
 export const TutorPanel: React.FC<TutorPanelProps> = ({
   isOpen,
@@ -73,10 +193,10 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [selectedTier, setSelectedTier] = useState<ModelTier>('fast');
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
-  const [isEditingGoal, setIsEditingGoal] = useState(false);
-  const [goalInput, setGoalInput] = useState(taskGoal || '');
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const chatScrollContainerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Load chat history for this specific board on mount
@@ -118,100 +238,78 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   }, [projectId]);
 
   useEffect(() => {
-    const handleFocus = () => {
-      const el = document.getElementById('chat-main-input');
-      if (el) {
-        el.focus();
-      }
-    };
-    window.addEventListener('ai_canvas_focus_task_input', handleFocus);
-    return () => window.removeEventListener('ai_canvas_focus_task_input', handleFocus);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedTier = localStorage.getItem('ai_canvas_selected_tier') as ModelTier;
-      if (savedTier && ['fast', 'medium', 'pro'].includes(savedTier)) {
-        setSelectedTier(savedTier);
-      }
+    if (initialContextHint) {
+      setInput(`Mam pytanie odnośnie wskazówki: "${initialContextHint}". Jak to dokończyć?`);
     }
-  }, []);
+  }, [initialContextHint]);
 
-  useEffect(() => {
+  const handleScroll = () => {
+    if (!chatScrollContainerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = chatScrollContainerRef.current;
+    setShowScrollBottom(scrollHeight - scrollTop - clientHeight > 120);
+  };
+
+  const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  const handleSelectTier = (tier: ModelTier) => {
-    setSelectedTier(tier);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('ai_canvas_selected_tier', tier);
-    }
+    setShowScrollBottom(false);
   };
 
   useEffect(() => {
-    if (initialContextHint) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `hint-${Date.now()}`,
-          role: 'assistant',
-          content: `💡 Zauważyłem na tablicy: **${initialContextHint}**\nChcesz to wspólnie omówić?`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
+
+  const handleClearHistory = () => {
+    if (confirm('Czy na pewno chcesz wyczyścić historię rozmowy dla tej tablicy?')) {
+      const resetMsg: ChatMessage = {
+        id: 'welcome',
+        role: 'assistant',
+        content: taskGoal
+          ? `Cześć! Pracujemy nad zadaniem: **${taskGoal}**.\nPisz swoje obliczenia na tablicy, a ja będę weryfikować Twój tok rozumowania na bieżąco!`
+          : 'Cześć! Jestem Twoim Mentorem AI.\nWpisz treść zadania, nad którym pracujesz (lub załącz zdjęcie ze zbioru zadań), a będę czuwać nad Twoimi krokami na tablicy!',
+        timestamp: '',
+      };
+      setMessages([resetMsg]);
+      if (typeof window !== 'undefined' && projectId) {
+        localStorage.removeItem(`ai_canvas_chat_history_${projectId}`);
+      }
     }
-  }, [initialContextHint]);
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     Array.from(files).forEach((file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Maksymalny rozmiar pliku to 5MB');
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = (event) => {
-        const base64 = event.target?.result as string;
-        if (base64) {
-          setAttachedFiles((prev) => [
-            ...prev,
-            {
-              name: file.name,
-              data: base64,
-              type: file.type,
-            },
-          ]);
-        }
+        const base64Data = event.target?.result as string;
+        setAttachedFiles((prev) => [
+          ...prev,
+          {
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            data: base64Data,
+          },
+        ]);
       };
       reader.readAsDataURL(file);
     });
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    e.target.value = '';
   };
 
   const removeAttachedFile = (index: number) => {
     setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSaveGoal = () => {
-    setIsEditingGoal(false);
-    if (onSetTaskGoal && goalInput.trim()) {
-      onSetTaskGoal(goalInput.trim());
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `goal-set-${Date.now()}`,
-          role: 'assistant',
-          content: `🎯 Ustawiono cel zadania: **${goalInput.trim()}**.\nMożesz teraz pisać lub szkicować kolejne kroki na tablicy!`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
-    }
-  };
-
-  const handleSendMessage = async (textToSend?: string, isExplainAction?: boolean) => {
-    const text = (textToSend || input).trim();
-    if ((!text && attachedFiles.length === 0) || isLoading) return;
+  const handleSendMessage = async (text: string, isExplainAction = false) => {
+    if ((!text.trim() && attachedFiles.length === 0) || isLoading) return;
 
     const filesToSend = [...attachedFiles];
     const userMsg: ChatMessage = {
@@ -268,11 +366,15 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
+          messages: newMessages.map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
           context: {
             taskGoal,
-            recentStep: latestLatex,
-            selection: selectionText,
+            latestLatex,
+            recentStepsCount: recentSteps.length,
+            selectionText,
             cachedMemories,
             tutorStyle: 'socratic',
           },
@@ -355,6 +457,13 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     handleSendMessage(`Co tutaj zrobiłem? Przeanalizuj moje kroki: ${reasoning.join(' -> ')}`, true);
   };
 
+  const handleRegenerateLast = () => {
+    const userMessages = messages.filter((m) => m.role === 'user');
+    if (userMessages.length === 0) return;
+    const lastUserMsg = userMessages[userMessages.length - 1];
+    handleSendMessage(lastUserMsg.content);
+  };
+
   return (
     <aside
       className={`w-80 md:w-96 h-full bg-white border-l border-slate-200 flex flex-col shadow-2xl z-30 shrink-0 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -377,13 +486,22 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             </span>
           </div>
         </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-all duration-150 cursor-pointer hover:scale-105 active:scale-95"
-          title="Schowaj panel czatu"
-        >
-          <PanelRightClose className="w-4 h-4 text-slate-600" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={handleClearHistory}
+            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-150 cursor-pointer hover:scale-105 active:scale-95"
+            title="Wyczyść historię rozmowy"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={onClose}
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-all duration-150 cursor-pointer hover:scale-105 active:scale-95"
+            title="Schowaj panel czatu"
+          >
+            <PanelRightClose className="w-4 h-4 text-slate-600" />
+          </button>
+        </div>
       </div>
 
       {/* Active Task Goal Sub-header when goal is set */}
@@ -408,7 +526,11 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
       )}
 
       {/* 2. Messages List */}
-      <div className="flex-1 p-4 overflow-y-auto space-y-4">
+      <div
+        ref={chatScrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 p-4 overflow-y-auto space-y-4 relative"
+      >
         {messages
           .filter((msg) => Boolean(msg.content && msg.content.trim().length > 0) || Boolean(msg.attachedImage))
           .map((msg, idx) => {
@@ -419,7 +541,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             return (
               <div
                 key={msg.id}
-                className={`flex items-start gap-2.5 w-full animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out ${
+                className={`group flex items-start gap-2.5 w-full animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out ${
                   msg.role === 'user' ? 'justify-end' : 'justify-start'
                 }`}
               >
@@ -435,7 +557,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
                 )}
 
                 <div
-                  className={`max-w-[88%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed space-y-2 transition-all duration-300 ${
+                  className={`relative max-w-[88%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed space-y-2 transition-all duration-300 ${
                     msg.role === 'user'
                       ? 'bg-blue-600 text-white rounded-tr-xs ml-auto shadow-2xs'
                       : isBoardEvent
@@ -463,16 +585,26 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
                       className={msg.role === 'user' ? 'text-white' : 'text-slate-800'}
                     />
                   )}
-                  {msg.timestamp && (
-                    <span
-                      suppressHydrationWarning
-                      className={`block text-[9px] mt-1 text-right ${
-                        msg.role === 'user' ? 'text-blue-200' : 'text-slate-400'
-                      }`}
-                    >
-                      {msg.timestamp}
-                    </span>
-                  )}
+
+                  {/* Message Footer with Copy Action */}
+                  <div className="pt-1 flex items-center justify-between gap-2 border-t border-black/5">
+                    {msg.role === 'assistant' ? (
+                      <CopyMessageButton text={msg.content} />
+                    ) : (
+                      <span />
+                    )}
+
+                    {msg.timestamp && (
+                      <span
+                        suppressHydrationWarning
+                        className={`text-[9px] ${
+                          msg.role === 'user' ? 'text-blue-200' : 'text-slate-400'
+                        }`}
+                      >
+                        {msg.timestamp}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -505,130 +637,134 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             </div>
           </div>
         )}
+
+        {/* Floating Scroll to Bottom Button */}
+        {showScrollBottom && (
+          <div className="sticky bottom-2 flex justify-center z-20">
+            <button
+              onClick={scrollToBottom}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-semibold shadow-lg backdrop-blur-md transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer"
+            >
+              <ArrowDown className="w-3.5 h-3.5 animate-bounce" />
+              <span>Przewiń na dół</span>
+            </button>
+          </div>
+        )}
+
         <div ref={messagesEndRef} />
       </div>
 
-      {/* 3. Quick Action Suggestion Pills */}
+      {/* 3. Quick Action Educational Suggestion Pills */}
       <div className="p-2.5 bg-slate-50 border-t border-slate-200/80 flex flex-wrap gap-1.5">
         <button
           onClick={handleExplainMyWork}
-          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-full text-[11px] text-slate-700 hover:text-blue-700 transition shadow-2xs font-medium cursor-pointer"
+          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-full text-[11px] text-slate-700 hover:text-blue-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
         >
           <Brain className="w-3 h-3 text-purple-600" />
           Co tutaj zrobiłem?
         </button>
         <button
-          onClick={() => handleSendMessage('Co powinienem zrobić jako kolejny krok w tym zadaniu?')}
-          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-full text-[11px] text-slate-700 hover:text-blue-700 transition shadow-2xs font-medium cursor-pointer"
+          onClick={() => handleSendMessage('Daj mi małą sokratejską wskazówkę do aktualnego kroku.')}
+          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-200 rounded-full text-[11px] text-slate-700 hover:text-amber-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
         >
-          <Lightbulb className="w-3 h-3 text-amber-600" />
-          Jaki kolejny krok?
+          <Lightbulb className="w-3 h-3 text-amber-500" />
+          Daj wskazówkę
         </button>
+        <button
+          onClick={() => handleSendMessage('Sprawdź, czy w moich dotychczasowych obliczeniach nie ma błędu.')}
+          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 rounded-full text-[11px] text-slate-700 hover:text-emerald-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
+        >
+          <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+          Sprawdź błędy
+        </button>
+        {messages.some((m) => m.role === 'user') && (
+          <button
+            onClick={handleRegenerateLast}
+            disabled={isLoading}
+            className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-full text-[11px] text-slate-600 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer disabled:opacity-50"
+            title="Wygeneruj ponownie odpowiedź na ostatnie pytanie"
+          >
+            <RotateCcw className="w-3 h-3 text-slate-500" />
+            Ponów
+          </button>
+        )}
       </div>
 
-      {/* 4. Attached Image Thumbnail Preview Strip */}
-      {attachedFiles.length > 0 && (
-        <div className="p-3 bg-blue-50/70 border-t border-blue-200/80 flex items-center gap-3 overflow-x-auto">
-          {attachedFiles.map((file, idx) => (
-            <div
-              key={idx}
-              className="relative group rounded-xl overflow-hidden border border-blue-300 shadow-sm bg-white shrink-0 flex items-center"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={file.data}
-                alt={file.name}
-                className="w-14 h-14 object-cover rounded-xl"
-              />
-              <div className="px-2 max-w-28 text-left">
-                <p className="text-[11px] font-bold text-slate-800 truncate">{file.name}</p>
-                <span className="text-[9px] text-blue-600 font-semibold">Podgląd zadania</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => removeAttachedFile(idx)}
-                className="absolute top-1 right-1 p-1 bg-slate-900/80 hover:bg-red-600 text-white rounded-full transition shadow-xs cursor-pointer"
-                title="Usuń zdjęcie"
+      {/* 4. Input Composer Form */}
+      <div className="p-3 border-t border-slate-200 bg-white">
+        {/* Attached files preview */}
+        {attachedFiles.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {attachedFiles.map((file, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs border border-slate-200"
               >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 5. Input Box & Bottom Toolbar */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSendMessage();
-        }}
-        className="p-3 border-t border-slate-200 bg-white space-y-2"
-      >
-        <input
-          type="file"
-          ref={fileInputRef}
-          onChange={handleFileUpload}
-          accept="image/*"
-          className="hidden"
-        />
-
-        {/* Text Input */}
-        <input
-          id="chat-main-input"
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={taskGoal ? "Napisz do Mentora AI..." : "Wpisz treść zadania lub załącz zdjęcie..."}
-          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1.5 focus:ring-blue-500 transition"
-        />
-
-        {/* Toolbar under text field: Model Selector & Attach & Send */}
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          {/* Left: Model Tier Selector & Attachment */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg border border-slate-200 transition cursor-pointer"
-              title="Załącz zdjęcie zadania ze zbioru lub notatek"
-            >
-              <Paperclip className="w-3.5 h-3.5" />
-            </button>
-
-            {/* Model Tier Selector */}
-            <div className="flex p-0.5 bg-slate-100 rounded-lg text-[10px] font-semibold text-slate-600 border border-slate-200">
-              {(['fast', 'medium', 'pro'] as ModelTier[]).map((tier) => (
+                <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
+                <span className="truncate max-w-[120px] font-medium">{file.name}</span>
                 <button
-                  key={tier}
-                  type="button"
-                  onClick={() => handleSelectTier(tier)}
-                  className={`py-0.5 px-2 rounded-md transition cursor-pointer ${
-                    selectedTier === tier
-                      ? 'bg-white text-blue-700 shadow-2xs font-bold'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                  title={MODEL_TIERS[tier].description}
+                  onClick={() => removeAttachedFile(idx)}
+                  className="text-slate-400 hover:text-red-500 transition cursor-pointer"
                 >
-                  {tier === 'fast' && '⚡ Szybki'}
-                  {tier === 'medium' && '⚖️ Medium'}
-                  {tier === 'pro' && '🧠 Pro'}
+                  <X className="w-3 h-3" />
                 </button>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
+        )}
 
-          {/* Right: Send Button */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSendMessage(input);
+          }}
+          className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition"
+        >
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+            accept="image/*,.pdf,.txt"
+            multiple
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg transition cursor-pointer"
+            title="Załącz zdjęcie zadania lub plik"
+          >
+            <Paperclip className="w-4 h-4" />
+          </button>
+
+          {/* Web Speech API Voice Dictate */}
+          <DictateButton
+            onTranscript={(transcribedText) => {
+              setInput((prev) => (prev ? `${prev} ${transcribedText}` : transcribedText));
+            }}
+          />
+
+          <input
+            id="chat-main-input"
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Zadaj pytanie lub podaj zadanie..."
+            disabled={isLoading}
+            className="flex-1 bg-transparent text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none px-1"
+          />
+
           <button
             type="submit"
             disabled={(!input.trim() && attachedFiles.length === 0) || isLoading}
-            className="flex items-center gap-1 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+            className="p-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded-lg transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs cursor-pointer"
+            title="Wyślij wiadomość"
           >
-            <span>Wyślij</span>
-            <Send className="w-3 h-3" />
+            <Send className="w-3.5 h-3.5" />
           </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </aside>
   );
 };
