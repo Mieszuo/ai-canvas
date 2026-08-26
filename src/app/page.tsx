@@ -63,10 +63,25 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* 2. Hero Section */}
-      <section className="pt-16 pb-24 px-6 sm:px-12 bg-linear-to-b from-blue-50/50 via-white to-white overflow-hidden relative">
-        <div className="max-w-6xl mx-auto text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-800 text-xs font-semibold shadow-2xs">
+      {/* 2. Hero Section with Canvas Dot Grid Background */}
+      <section className="pt-20 pb-28 px-6 sm:px-12 bg-linear-to-b from-slate-50/70 via-white to-white overflow-hidden relative">
+        {/* Authentic Canvas Dot Grid Pattern */}
+        <div
+          className="absolute inset-0 pointer-events-none z-0"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(100, 116, 139, 0.28) 1.5px, transparent 1.5px)',
+            backgroundSize: '24px 24px',
+            maskImage: 'radial-gradient(ellipse at center, black 40%, transparent 85%)',
+            WebkitMaskImage: 'radial-gradient(ellipse at center, black 40%, transparent 85%)',
+          }}
+        />
+
+        {/* Ambient Gradient Glows */}
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-blue-400/10 rounded-full blur-3xl pointer-events-none z-0" />
+        <div className="absolute top-1/3 left-1/3 w-[400px] h-[250px] bg-indigo-400/10 rounded-full blur-3xl pointer-events-none z-0" />
+
+        <div className="max-w-6xl mx-auto text-center space-y-6 relative z-10">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50/90 backdrop-blur border border-blue-200/80 text-blue-800 text-xs font-semibold shadow-2xs">
             <Sparkles className="w-3.5 h-3.5 text-blue-600" />
             <span>Nowa Generacja Edukacji AI • Deterministyczna Weryfikacja Live</span>
           </div>
@@ -82,14 +97,14 @@ export default function LandingPage() {
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <Link
               href="/dashboard"
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-2xl text-sm font-bold shadow-xl shadow-blue-500/25 transition"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-2xl text-sm font-bold shadow-xl shadow-blue-500/25 transition cursor-pointer"
             >
               <span>Rozpocznij za darmo bez logowania</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               href="/canvas/demo-equations"
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-2xl text-sm font-bold shadow-xs transition"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-2xl text-sm font-bold shadow-xs transition cursor-pointer"
             >
               <span>Zobacz interaktywne demo</span>
             </Link>
@@ -119,18 +134,22 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                {/* Socratic Mentor Bubble */}
-                <div className="w-full lg:w-80 bg-slate-800/90 border border-slate-700 rounded-2xl p-4 space-y-3">
+                {/* Socratic Mentor Chat Preview */}
+                <div className="w-full lg:w-80 bg-slate-800/90 border border-slate-700 rounded-xl p-4 space-y-3 shadow-xl">
                   <div className="flex items-center gap-2 text-xs font-bold text-blue-400">
                     <Bot className="w-4 h-4" />
                     <span>Sokratejski Mentor AI</span>
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    „Zauważ, że po odjęciu 3 otrzymałeś $2x=4$. Co było Twoim kolejnym logicznym krokiem?”
-                  </p>
-                  <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px] text-purple-400 font-semibold cursor-pointer hover:underline">
-                    <span>🔍 Zobacz: Explain My Work</span>
-                    <span>→</span>
+                  <div className="text-xs text-slate-300 bg-slate-900/80 p-3 rounded-lg border border-slate-700/60 leading-relaxed">
+                    „Zauważyłem, że przeniosłeś $3$ na drugą stronę i zmieniłeś znak na przeciwny. Co planujesz teraz zrobić ze współczynnikiem $2$?”
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-[10px] bg-blue-900/60 text-blue-300 border border-blue-700/50 px-2 py-1 rounded-md">
+                      Explain My Work
+                    </span>
+                    <span className="text-[10px] bg-emerald-900/60 text-emerald-300 border border-emerald-700/50 px-2 py-1 rounded-md">
+                      0 tokenów (Algebra)
+                    </span>
                   </div>
                 </div>
               </div>
@@ -139,145 +158,121 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3. Four Core Pillars Section */}
-      <section id="funkcje" className="py-20 px-6 sm:px-12 bg-slate-50 border-y border-slate-100">
-        <div className="max-w-7xl mx-auto space-y-12">
-          <div className="text-center space-y-3 max-w-2xl mx-auto">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-blue-600">Dlaczego AI Canvas?</h2>
-            <p className="text-2xl sm:text-3xl font-bold text-slate-900">
-              Inżynieria edukacyjna zoptymalizowana pod prawdziwe zrozumienie
+      {/* 3. Core Pillars (4 filary systemu) */}
+      <section id="funkcje" className="py-20 px-6 sm:px-12 bg-slate-50/50 border-t border-slate-100">
+        <div className="max-w-6xl mx-auto space-y-12">
+          <div className="text-center max-w-2xl mx-auto space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-blue-600">Architektura Przyszłości</h2>
+            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">4 Filary Inteligentnego Canvasu</p>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Połączenie deterministycznej algebry z zaawansowanymi modelami dedukcyjnymi.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pillar 1 */}
-            <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <Zap className="w-6 h-6" />
+            <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <Zap className="w-5 h-5" />
               </div>
-              <h3 className="text-sm font-bold text-slate-900">Live Sentry (0 tokenów)</h3>
+              <h3 className="text-sm font-bold text-slate-900">Live Sentry (0 Tokenów)</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Deterministyczne sprawdzanie reguł algebraicznych i przekształceń bez opóźnień i bez zbędnych kosztów API.
+                Deterministyczny silnik sprawdza poprawność algebraiczną lokalnie, dając natychmiastową informację zwrotną bez opóźnień.
               </p>
             </div>
 
-            {/* Pillar 2 */}
-            <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                <Bot className="w-6 h-6" />
+            <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <Brain className="w-5 h-5" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">Explain My Work</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Zaznacz dowolny fragment na tablicy, a AI zrekonstruuje Twój tok myślenia i wyjaśni cel wykonanych przekształceń.
+              </p>
+            </div>
+
+            <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <Bot className="w-5 h-5" />
               </div>
               <h3 className="text-sm font-bold text-slate-900">Metoda Sokratejska</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                AI nie podaje gotowych odpowiedzi na tacy. Zadaje pytania naprowadzające, które uczą logicznego myślenia.
+                Tutor nigdy nie podaje gotowych odpowiedzi na tacy. Zadaje pytania naprowadzające, które uczą samodzielnego myślenia.
               </p>
             </div>
 
-            {/* Pillar 3 */}
-            <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                <Compass className="w-6 h-6" />
+            <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <Layers className="w-5 h-5" />
               </div>
-              <h3 className="text-sm font-bold text-slate-900">„Explain My Work”</h3>
+              <h3 className="text-sm font-bold text-slate-900">Pamięć Wektorowa pgvector</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Zaznacz fragment swoich obliczeń na tablicy, a AI zrekonstruuje i wyjaśni cały ciąg Twojego rozumowania.
-              </p>
-            </div>
-
-            {/* Pillar 4 */}
-            <div className="p-6 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <Brain className="w-6 h-6" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Pamięć w pgvector</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Baza wektorowa Supabase zapamiętuje Twoje typowe błędy i sukcesy, dostosowując wsparcie do Twoich potrzeb.
+                Asynchroniczny Reflector Worker analizuje powtarzające się nawyki, błędy i sukcesy, adaptując styl nauczania do Twoich potrzeb.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. Ready Templates Section */}
+      {/* 4. Ready Math Templates Carousel Section */}
       <section id="szablony" className="py-20 px-6 sm:px-12 bg-white">
-        <div className="max-w-7xl mx-auto space-y-10">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-600">Gotowe Plansze</h2>
-              <p className="text-2xl sm:text-3xl font-bold text-slate-900">
-                Wybierz temat i zacznij ćwiczyć
-              </p>
+        <div className="max-w-6xl mx-auto space-y-10">
+          <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-600">Gotowe Zadania</h2>
+              <p className="text-2xl font-extrabold text-slate-900">Rozpocznij od szablonu edukacyjnego</p>
             </div>
             <Link
               href="/dashboard"
               className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
             >
-              <span>Zobacz wszystkie szablony</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              Zobacz wszystkie szablony w dashboardzie →
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {MATH_TEMPLATES.map((tmpl) => (
-              <Link
+              <div
                 key={tmpl.id}
-                href={`/dashboard`}
-                className="group p-5 bg-slate-50 rounded-3xl border border-slate-200/80 hover:border-blue-400 hover:bg-white hover:shadow-lg transition-all flex flex-col justify-between"
+                className="p-4 rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-md transition flex flex-col justify-between space-y-4"
               >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
-                      {tmpl.category}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-semibold">
+                    <span className="text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                      {tmpl.category.toUpperCase()}
                     </span>
-                    <span className="text-[10px] text-slate-400">{tmpl.difficulty}</span>
+                    <span className="text-slate-400 capitalize">{tmpl.difficulty}</span>
                   </div>
-                  <h3 className="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition mb-1">
-                    {tmpl.title}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mb-4">{tmpl.description}</p>
+                  <h3 className="text-xs font-bold text-slate-900">{tmpl.title}</h3>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">{tmpl.description}</p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs font-mono text-slate-700">
-                  <KatexRenderer content={`$${tmpl.sampleFormula}$`} />
-                  <div className="w-6 h-6 rounded-full bg-white group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition shadow-2xs">
-                    <ArrowRight className="w-3 h-3" />
-                  </div>
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="font-mono text-xs text-slate-700 font-semibold truncate max-w-[140px]">
+                    <KatexRenderer content={`$${tmpl.sampleFormula}$`} />
+                  </span>
+                  <Link
+                    href={`/canvas/canvas-${Date.now()}?template=${tmpl.id}`}
+                    className="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg transition"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 5. CTA Bottom Banner */}
-      <section className="py-16 px-6 sm:px-12 bg-blue-600 text-white">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
-            Gotowy, aby przenieść swoją naukę na wyższy poziom?
-          </h2>
-          <p className="text-sm sm:text-base text-blue-100 max-w-xl mx-auto">
-            Dołącz do uczniów rozwiązujących zadania z inteligentną asystą toku rozumowania w czasie rzeczywistym.
-          </p>
-          <div className="pt-2">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-white text-blue-700 hover:bg-blue-50 active:scale-95 rounded-2xl text-sm font-bold shadow-xl transition"
-            >
-              <span>Otwórz darmową tablicę</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. Footer */}
-      <footer className="py-8 px-6 sm:px-12 border-t border-slate-100 text-xs text-slate-400">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 font-semibold text-slate-600">
-            <Sparkles className="w-4 h-4 text-blue-600" />
-            <span>AI Canvas • Intelligent Educational Whiteboard</span>
+      {/* 5. CTA Footer */}
+      <footer className="mt-auto py-12 px-6 sm:px-12 bg-slate-900 text-white">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-blue-400" />
+            <span className="font-bold text-white">AI Canvas</span>
+            <span>— Nowa jakość w edukacji matematycznej</span>
           </div>
           <div>
-            Zbudowane z Next.js 15, Bun, tldraw, KaTeX & Supabase pgvector.
+            <span>Zbudowano na Next.js 15, Bun, tldraw, Supabase & OpenRouter</span>
           </div>
         </div>
       </footer>
