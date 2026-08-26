@@ -5,6 +5,8 @@ import {
   Sparkles,
   Send,
   X,
+  PanelRightClose,
+  ChevronRight,
   Bot,
   User,
   Brain,
@@ -342,10 +344,10 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition cursor-pointer"
-            title="Zamknij panel"
+            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 rounded-lg transition cursor-pointer"
+            title="Schowaj panel czatu"
           >
-            <X className="w-4 h-4" />
+            <PanelRightClose className="w-4 h-4 text-slate-600" />
           </button>
         </div>
 
