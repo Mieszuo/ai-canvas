@@ -116,10 +116,10 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                     setSelectedCategory(cat);
                     setCurrentPage(1);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1 ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 ease-out cursor-pointer flex items-center gap-1 hover:scale-105 active:scale-95 ${
                     isActive
                       ? 'bg-blue-600 text-white shadow-2xs'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
                   }`}
                 >
                   <span>{cat}</span>
@@ -159,7 +159,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           </p>
           <button
             onClick={onNewProject}
-            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition shadow-2xs cursor-pointer"
+            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 hover:scale-105 active:scale-95 text-white text-xs font-semibold rounded-lg transition-all duration-150 shadow-2xs cursor-pointer"
           >
             Stwórz nową tablicę
           </button>
@@ -170,7 +170,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
             {paginatedProjects.map((proj) => (
               <div
                 key={proj.id}
-                className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between p-3.5 shadow-2xs"
+                className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 hover:shadow-lg hover:-translate-y-1 active:scale-[0.99] transition-all duration-200 ease-out flex flex-col justify-between p-3.5 shadow-2xs"
               >
                 <Link href={`/canvas/${proj.id}`} className="block flex-1">
                   {/* Visual Thumbnail Preview Container */}
@@ -180,10 +180,10 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                       <img
                         src={proj.thumbnailUrl}
                         alt={proj.title}
-                        className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform"
+                        className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300 ease-out"
                       />
                     ) : (
-                      <div className="text-slate-300 group-hover:text-blue-500 group-hover:scale-110 transition flex flex-col items-center gap-1">
+                      <div className="text-slate-300 group-hover:text-blue-500 group-hover:scale-110 transition-all duration-300 flex flex-col items-center gap-1">
                         <Folder className="w-8 h-8" />
                         <span className="text-[10px] text-slate-400 font-medium">Otwórz tablicę</span>
                       </div>
@@ -250,7 +250,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                 {/* Card Footer with AI Category Badge */}
                 <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded border ${getCategoryColor(
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded border transition-colors ${getCategoryColor(
                       proj.category
                     )}`}
                   >
@@ -264,7 +264,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                         onDeleteProject(proj.id);
                       }
                     }}
-                    className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
+                    className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 hover:scale-110 active:scale-90 rounded-md transition-all duration-150 cursor-pointer"
                     title="Usuń tablicę"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -286,7 +286,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={safePage === 1}
-                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs cursor-pointer"
+                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed transition-all duration-150 shadow-2xs cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Poprzednia</span>
@@ -299,7 +299,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                       <button
                         key={pageNum}
                         onClick={() => setCurrentPage(pageNum)}
-                        className={`w-7 h-7 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        className={`w-7 h-7 rounded-lg text-xs font-bold transition-all duration-150 hover:scale-105 active:scale-95 cursor-pointer ${
                           safePage === pageNum
                             ? 'bg-blue-600 text-white shadow-2xs'
                             : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -314,7 +314,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                 <button
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={safePage === totalPages}
-                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs cursor-pointer"
+                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed transition-all duration-150 shadow-2xs cursor-pointer"
                 >
                   <span>Następna</span>
                   <ChevronRight className="w-3.5 h-3.5" />

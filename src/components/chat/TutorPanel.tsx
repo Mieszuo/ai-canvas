@@ -323,10 +323,14 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     handleSendMessage(`Co tutaj zrobiłem? Przeanalizuj moje kroki: ${reasoning.join(' -> ')}`, true);
   };
 
-  if (!isOpen) return null;
-
   return (
-    <aside className="w-80 md:w-96 h-full bg-white border-l border-slate-200 flex flex-col shadow-2xl z-30 animate-in slide-in-from-right duration-200">
+    <aside
+      className={`w-80 md:w-96 h-full bg-white border-l border-slate-200 flex flex-col shadow-2xl z-30 shrink-0 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isOpen
+          ? 'translate-x-0 opacity-100'
+          : 'translate-x-full opacity-0 pointer-events-none -mr-80 md:-mr-96'
+      }`}
+    >
       {/* 1. Header */}
       <div className="p-3.5 border-b border-slate-200 bg-slate-50/90 flex flex-col gap-2">
         <div className="flex items-center justify-between">

@@ -100,22 +100,20 @@ export default function CanvasPage({
         />
       </div>
 
-      {isChatOpen && (
-        <TutorPanel
-          isOpen={isChatOpen}
-          projectId={resolvedParams.id}
-          onClose={() => {
-            setIsChatOpen(false);
-            if (typeof window !== 'undefined') {
-              localStorage.setItem('ai_canvas_chat_open', 'false');
-            }
-          }}
-          taskGoal={taskGoal}
-          onSetTaskGoal={handleSetTaskGoal}
-          recentSteps={recentSteps}
-          initialContextHint={initialContextHint}
-        />
-      )}
+      <TutorPanel
+        isOpen={isChatOpen}
+        projectId={resolvedParams.id}
+        onClose={() => {
+          setIsChatOpen(false);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('ai_canvas_chat_open', 'false');
+          }
+        }}
+        taskGoal={taskGoal}
+        onSetTaskGoal={handleSetTaskGoal}
+        recentSteps={recentSteps}
+        initialContextHint={initialContextHint}
+      />
     </div>
   );
 }

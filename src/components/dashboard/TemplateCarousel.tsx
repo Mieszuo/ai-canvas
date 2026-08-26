@@ -57,7 +57,7 @@ export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({
                 <button
                   key={idx}
                   onClick={() => setCurrentPage(idx)}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                     currentPage === idx ? 'w-4 bg-blue-600' : 'w-1.5 bg-slate-200 hover:bg-slate-300'
                   }`}
                   title={`Strona ${idx + 1}`}
@@ -70,14 +70,14 @@ export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({
             <div className="flex items-center gap-1">
               <button
                 onClick={handlePrev}
-                className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-2xs"
+                className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 hover:scale-105 active:scale-95 text-slate-600 transition-all duration-150 cursor-pointer shadow-2xs"
                 title="Poprzednie szablony"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={handleNext}
-                className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-2xs"
+                className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 hover:scale-105 active:scale-95 text-slate-600 transition-all duration-150 cursor-pointer shadow-2xs"
                 title="Kolejne szablony"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -93,7 +93,7 @@ export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({
           <div
             key={tmpl.id}
             onClick={() => onSelectTemplate(tmpl)}
-            className="group p-4 bg-white rounded-xl border border-slate-200/80 hover:border-blue-400 hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between shadow-2xs animate-in fade-in duration-200"
+            className="group p-4 bg-white rounded-xl border border-slate-200/80 hover:border-blue-400 hover:shadow-lg hover:-translate-y-1 active:scale-[0.99] transition-all duration-200 ease-out cursor-pointer flex flex-col justify-between shadow-2xs animate-in fade-in"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
@@ -115,7 +115,7 @@ export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({
               <div className="text-xs text-slate-700 font-mono truncate max-w-[170px]">
                 <KatexRenderer content={`$${tmpl.sampleFormula}$`} />
               </div>
-              <div className="w-6 h-6 rounded-lg bg-slate-100 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition shrink-0 ml-2">
+              <div className="w-6 h-6 rounded-lg bg-slate-100 group-hover:bg-blue-600 group-hover:text-white group-hover:translate-x-0.5 flex items-center justify-center transition-all duration-200 shrink-0 ml-2">
                 <ArrowRight className="w-3 h-3" />
               </div>
             </div>
