@@ -654,44 +654,44 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* 3. Quick Action Educational Suggestion Pills */}
-      <div className="p-2.5 bg-slate-50 border-t border-slate-200/80 flex flex-wrap gap-1.5">
+      {/* 3. Quick Action Educational Suggestion Pills (Single horizontal scrollable row, transparent background) */}
+      <div className="px-3 pt-2 pb-1 bg-transparent flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] select-none">
         <button
           onClick={handleExplainMyWork}
-          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-full text-[11px] text-slate-700 hover:text-blue-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
+          className="shrink-0 flex items-center gap-1 px-2.5 py-1 bg-slate-100/90 hover:bg-purple-50 border border-slate-200/80 hover:border-purple-200 rounded-full text-[11px] text-slate-700 hover:text-purple-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
         >
           <Brain className="w-3 h-3 text-purple-600" />
-          Co tutaj zrobiłem?
+          <span>Co tutaj zrobiłem?</span>
         </button>
         <button
           onClick={() => handleSendMessage('Daj mi małą sokratejską wskazówkę do aktualnego kroku.')}
-          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-200 rounded-full text-[11px] text-slate-700 hover:text-amber-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
+          className="shrink-0 flex items-center gap-1 px-2.5 py-1 bg-slate-100/90 hover:bg-amber-50 border border-slate-200/80 hover:border-amber-200 rounded-full text-[11px] text-slate-700 hover:text-amber-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
         >
           <Lightbulb className="w-3 h-3 text-amber-500" />
-          Daj wskazówkę
+          <span>Daj wskazówkę</span>
         </button>
         <button
           onClick={() => handleSendMessage('Sprawdź, czy w moich dotychczasowych obliczeniach nie ma błędu.')}
-          className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 rounded-full text-[11px] text-slate-700 hover:text-emerald-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
+          className="shrink-0 flex items-center gap-1 px-2.5 py-1 bg-slate-100/90 hover:bg-emerald-50 border border-slate-200/80 hover:border-emerald-200 rounded-full text-[11px] text-slate-700 hover:text-emerald-700 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer"
         >
           <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-          Sprawdź błędy
+          <span>Sprawdź błędy</span>
         </button>
         {messages.some((m) => m.role === 'user') && (
           <button
             onClick={handleRegenerateLast}
             disabled={isLoading}
-            className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-full text-[11px] text-slate-600 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer disabled:opacity-50"
+            className="shrink-0 flex items-center gap-1 px-2.5 py-1 bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/80 rounded-full text-[11px] text-slate-600 transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs font-medium cursor-pointer disabled:opacity-50"
             title="Wygeneruj ponownie odpowiedź na ostatnie pytanie"
           >
             <RotateCcw className="w-3 h-3 text-slate-500" />
-            Ponów
+            <span>Ponów</span>
           </button>
         )}
       </div>
 
       {/* 4. Input Composer Form */}
-      <div className="p-3 border-t border-slate-200 bg-white">
+      <div className="px-3 pb-3 pt-1 bg-white">
         {/* Attached files preview */}
         {attachedFiles.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
