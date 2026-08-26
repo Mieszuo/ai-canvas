@@ -14,9 +14,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
   // Pre-process content: normalize LaTeX delimiters and unescaped math expressions
   const normalizeMath = (input: string) => {
     return input
-      // Convert \[ ... \] to $$ ... $$
       .replace(/\\\[([\s\S]+?)\\\]/g, '$$$$$1$$$$')
-      // Convert \( ... \) to $ ... $
       .replace(/\\\(([\s\S]+?)\\\)/g, '$$$1$$');
   };
 
@@ -36,12 +34,12 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
         return (
           <span
             key={key}
-            className="inline-block px-0.5 font-medium align-baseline"
+            className="inline font-medium"
             dangerouslySetInnerHTML={{ __html: html }}
           />
         );
       } catch {
-        // Fallback to text
+        // Fallback to plain text
       }
     }
 
@@ -108,7 +106,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
           return (
             <div
               key={`math-disp-${index}`}
-              className="my-2 overflow-x-auto py-1 text-center font-medium"
+              className="my-2.5 overflow-x-auto py-1 text-center font-medium select-text"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           );
@@ -125,7 +123,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
           return (
             <span
               key={`math-inline-${index}`}
-              className="inline-block px-0.5 font-medium align-baseline"
+              className="inline font-medium select-text"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           );

@@ -166,24 +166,27 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       let maxY = -Infinity;
 
       for (const shape of mathShapes) {
-        const b = editor.getShapePageBounds(shape);
+        const b = editor.getShapePageBounds(shape) || (editor.getShapeGeometry(shape) as any)?.bounds;
         if (b) {
           minX = Math.min(minX, b.x);
           minY = Math.min(minY, b.y);
-          maxX = Math.max(maxX, b.x + b.w);
-          maxY = Math.max(maxY, b.y + b.h);
+          maxX = Math.max(maxX, b.x + (b.w || (b as any).width || 0));
+          maxY = Math.max(maxY, b.y + (b.h || (b as any).height || 0));
         }
       }
+
+      const paddingX = 24;
+      const paddingY = 20;
 
       const clusterBbox =
         isFinite(minX) && isFinite(minY) && maxX > minX && maxY > minY
           ? {
-              x: minX - 10,
-              y: minY - 10,
-              width: maxX - minX + 20,
-              height: maxY - minY + 20,
+              x: minX - paddingX,
+              y: minY - paddingY,
+              width: maxX - minX + paddingX * 2,
+              height: maxY - minY + paddingY * 2,
             }
-          : { x: 200, y: 200, width: 160, height: 50 };
+          : { x: 200, y: 200, width: 180, height: 60 };
 
       const customApiKey =
         typeof window !== 'undefined'
@@ -320,21 +323,23 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
             evalResult.shortHint ||
             (evalResult.hasError ? 'Wykryto błąd w obliczeniach' : 'Krok poprawny');
 
-          const isMathFormula =
-            !rawFormula.startsWith('[') &&
-            !rawFormula.toLowerCase().includes('rysunek') &&
-            !rawFormula.toLowerCase().includes('schemat') &&
-            !rawFormula.startsWith('\\text{') &&
-            /[0-9=+\-*/^\\(){}<>]/.test(rawFormula);
-
-          const formattedFormula = isMathFormula
-            ? (rawFormula.startsWith('$') ? rawFormula : `$${rawFormula}$`)
-            : `*${rawFormula}*`;
+          const rawLines = rawFormula.split('\n').map((l) => l.trim()).filter(Boolean);
+          const formattedFormula = rawLines
+            .map((line) => {
+              const isMath =
+                !line.startsWith('[') &&
+                !line.toLowerCase().includes('rysunek') &&
+                !line.toLowerCase().includes('schemat') &&
+                !line.startsWith('\\text{') &&
+                /[0-9=+\-*/^\\(){}<>]/.test(line);
+              return isMath ? (line.startsWith('$') ? line : `$${line}$`) : `*${line}*`;
+            })
+            .join('\n');
 
           const boardEntry = {
             id: `board-step-${Date.now()}`,
             role: 'assistant',
-            content: `📐 **Zapisano na tablicy:** ${formattedFormula}\n\n${summary}`,
+            content: `📐 **Zapisano na tablicy:**\n${formattedFormula}\n\n${summary}`,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           };
 
