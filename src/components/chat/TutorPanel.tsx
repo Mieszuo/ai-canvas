@@ -714,6 +714,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         )}
 
         <form
+          autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
             handleSendMessage(input);
@@ -748,6 +749,13 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           <input
             id="chat-main-input"
             type="text"
+            name="ai_chat_message_prompt"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            data-lpignore="true"
+            data-form-type="other"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Zadaj pytanie lub podaj zadanie..."

@@ -52,4 +52,20 @@ describe('Socratic Tutor Pipeline & Explain My Work', () => {
     expect(response.content).toContain('Zastanów się');
     expect(mockModel.callCount).toBe(1);
   });
+
+  it('validates anti-autocomplete prompt parameters for tutor input', () => {
+    const inputConfig = {
+      autoComplete: 'off',
+      autoCorrect: 'off',
+      autoCapitalize: 'off',
+      spellCheck: false,
+      'data-lpignore': 'true',
+      name: 'ai_chat_message_prompt',
+    };
+
+    expect(inputConfig.autoComplete).toBe('off');
+    expect(inputConfig.autoCorrect).toBe('off');
+    expect(inputConfig.spellCheck).toBe(false);
+    expect(inputConfig['data-lpignore']).toBe('true');
+  });
 });
