@@ -16,6 +16,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { KatexRenderer } from '@/components/chat/KatexRenderer';
+import { HeroCanvasPreview } from '@/components/landing/HeroCanvasPreview';
 import { MATH_TEMPLATES } from '@/lib/templates/math-templates';
 
 export default function LandingPage() {
@@ -112,48 +113,7 @@ export default function LandingPage() {
 
           {/* Interactive Mockup Preview */}
           <div className="pt-12 max-w-5xl mx-auto">
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-3 shadow-2xl shadow-blue-900/10">
-              <div className="bg-slate-900 rounded-2xl p-6 sm:p-8 text-white flex flex-col lg:flex-row gap-6 items-center justify-between text-left relative overflow-hidden">
-                {/* Board Preview */}
-                <div className="space-y-4 flex-1">
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Live Sentry: Czuwam w czasie rzeczywistym</span>
-                  </div>
-
-                  <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4 font-mono text-sm space-y-2">
-                    <div className="text-slate-400">Krok 1: $2x + 3 = 7$</div>
-                    <div className="text-slate-300">Krok 2: $2x = 4$ <span className="text-emerald-400 text-xs font-sans">✓ OK</span></div>
-                    <div className="text-white font-bold">Krok 3: $x = 2$ <span className="text-emerald-400 text-xs font-sans">✓ Wynik poprawny</span></div>
-                  </div>
-
-                  {/* Marker Pin */}
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500 text-amber-950 text-xs font-bold shadow-lg">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-900" />
-                    <span>Wskazówka AI: Świetnie! Wykonałeś redukcję wyrazów.</span>
-                  </div>
-                </div>
-
-                {/* Socratic Mentor Chat Preview */}
-                <div className="w-full lg:w-80 bg-slate-800/90 border border-slate-700 rounded-xl p-4 space-y-3 shadow-xl">
-                  <div className="flex items-center gap-2 text-xs font-bold text-blue-400">
-                    <Bot className="w-4 h-4" />
-                    <span>Sokratejski Mentor AI</span>
-                  </div>
-                  <div className="text-xs text-slate-300 bg-slate-900/80 p-3 rounded-lg border border-slate-700/60 leading-relaxed">
-                    „Zauważyłem, że przeniosłeś $3$ na drugą stronę i zmieniłeś znak na przeciwny. Co planujesz teraz zrobić ze współczynnikiem $2$?”
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-[10px] bg-blue-900/60 text-blue-300 border border-blue-700/50 px-2 py-1 rounded-md">
-                      Explain My Work
-                    </span>
-                    <span className="text-[10px] bg-emerald-900/60 text-emerald-300 border border-emerald-700/50 px-2 py-1 rounded-md">
-                      0 tokenów (Algebra)
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <HeroCanvasPreview />
           </div>
         </div>
       </section>
