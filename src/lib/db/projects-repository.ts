@@ -14,20 +14,30 @@ export interface ProjectRecord {
 export class ProjectsRepository {
   private supabase = createClient();
 
+  listLocalProjectsSync(userId = 'guest-user'): ProjectRecord[] {
+    return this.getLocalProjects(userId);
+  }
+
   async listProjects(userId: string): Promise<ProjectRecord[]> {
-    // 1. Instant local read across all storage keys
+    // 1. Instant local read across all storage keys (0ms)
     const local = this.getLocalProjects(userId);
 
-    // 2. If Supabase configured, attempt fetch with fast timeout
+    // 2. If guest user, return local projects instantly without network roundtrips
+    if (!userId || userId === 'guest-user') {
+      return local;
+    }
+
+    // 3. If authenticated user and Supabase configured, fetch cloud projects in background
     if (isSupabaseConfigured()) {
       try {
         const timeoutPromise = new Promise<{ data: null; error: true }>((resolve) =>
-          setTimeout(() => resolve({ data: null, error: true }), 800)
+          setTimeout(() => resolve({ data: null, error: true }), 600)
         );
         const dbPromise = Promise.resolve(
           this.supabase
             .from('projects')
             .select('*')
+            .eq('user_id', userId)
             .order('updated_at', { ascending: false })
         );
 
@@ -116,8 +126,8 @@ export class ProjectsRepository {
     // 1. Save locally IMMEDIATELY (instant 0ms)
     this.saveLocalProject(payload);
 
-    // 2. Sync to cloud in background if configured
-    if (isSupabaseConfigured()) {
+    // 2. Sync to cloud in background if configured and not guest
+    if (isSupabaseConfigured() && payload.user_id !== 'guest-user') {
       Promise.resolve(this.supabase.from('projects').upsert(payload)).catch(() => {});
     }
 
@@ -145,7 +155,7 @@ export class ProjectsRepository {
     return true;
   }
 
-  // --- LocalStorage Fallback for 100% Guaranteed Offline / Guest Persistence ---
+  // --- LocalStorage Fallback for 100% Guaranteed Instant (0ms) Persistence ---
   private getLocalProjects(userId: string): ProjectRecord[] {
     if (typeof window === 'undefined') return [];
     try {

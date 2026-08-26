@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { TemplateCarousel } from '@/components/dashboard/TemplateCarousel';
@@ -15,19 +15,35 @@ export default function DashboardPage() {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentUserId, setCurrentUserId] = useState<string>('guest-user');
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
 
   const supabase = createClient();
-  const projectsRepo = React.useMemo(() => new ProjectsRepository(), []);
+  const projectsRepo = useMemo(() => new ProjectsRepository(), []);
+
+  // Instant 0ms initial state read from localStorage
+  const [projects, setProjects] = useState<ProjectItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      const records = projectsRepo.listLocalProjectsSync('guest-user');
+      return records.map((p) => ({
+        id: p.id,
+        title: p.title,
+        category: p.category,
+        thumbnailUrl: p.thumbnailUrl,
+        updatedAt: new Date(p.updatedAt).toLocaleDateString([], {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      }));
+    }
+    return [];
+  });
 
   const loadUserAndProjects = useCallback(async () => {
-    const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-    const userId = data?.user ? data.user.id : 'guest-user';
-    setCurrentUserId(userId);
-
-    const projectRecords = await projectsRepo.listProjects(userId);
+    // 1. Instant local read (0ms)
+    const localRecords = projectsRepo.listLocalProjectsSync(currentUserId);
     setProjects(
-      projectRecords.map((p) => ({
+      localRecords.map((p) => ({
         id: p.id,
         title: p.title,
         category: p.category,
@@ -40,12 +56,43 @@ export default function DashboardPage() {
         }),
       }))
     );
-  }, [projectsRepo, supabase.auth]);
+
+    // 2. Safe background auth & cloud sync without blocking the UI
+    try {
+      const timeoutPromise = new Promise<{ data: { user: null } }>((resolve) =>
+        setTimeout(() => resolve({ data: { user: null } }), 400)
+      );
+      const authPromise = supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const res = (await Promise.race([authPromise, timeoutPromise])) as any;
+
+      if (res?.data?.user) {
+        const userId = res.data.user.id;
+        setCurrentUserId(userId);
+        const cloudRecords = await projectsRepo.listProjects(userId);
+        setProjects(
+          cloudRecords.map((p) => ({
+            id: p.id,
+            title: p.title,
+            category: p.category,
+            thumbnailUrl: p.thumbnailUrl,
+            updatedAt: new Date(p.updatedAt).toLocaleDateString([], {
+              day: '2-digit',
+              month: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          }))
+        );
+      }
+    } catch {
+      // Guest mode stays instant
+    }
+  }, [projectsRepo, supabase.auth, currentUserId]);
 
   useEffect(() => {
     loadUserAndProjects();
 
-    // Refresh projects when returning to the tab
+    // Refresh projects instantly when returning to the tab
     const handleFocus = () => loadUserAndProjects();
     window.addEventListener('focus', handleFocus);
 
@@ -116,7 +163,7 @@ export default function DashboardPage() {
         {/* Template Carousel */}
         <TemplateCarousel onSelectTemplate={handleSelectTemplate} />
 
-        {/* Project Grid with Renaming & Thumbnails */}
+        {/* Project Grid with Instant Renaming & Thumbnails */}
         <ProjectGrid
           projects={filteredProjects}
           onDeleteProject={handleDeleteProject}
