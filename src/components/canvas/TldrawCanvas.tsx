@@ -216,8 +216,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         maxY = Math.max(maxY, b.y + b.h);
       }
 
-      const paddingX = 20;
-      const paddingY = 16;
+      const paddingX = 26;
+      const paddingY = 22;
       const clusterBbox =
         isFinite(minX) && isFinite(minY) && maxX > minX && maxY > minY
           ? {

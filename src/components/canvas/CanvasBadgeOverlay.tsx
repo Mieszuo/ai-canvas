@@ -38,10 +38,13 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
 
   const zoom = editor.getZoomLevel();
 
-  // Measure container viewport offset to anchor overlay elements pixel-perfectly to canvas strokes
+  // Measure container viewport offset directly from the active editor instance to guarantee 1st-frame precision
+  const editorContainer = typeof window !== 'undefined' ? editor.getContainer() : null;
+  const editorRect = editorContainer?.getBoundingClientRect();
   const containerRect = containerRef.current?.getBoundingClientRect();
-  const containerLeft = containerRect ? containerRect.left : 0;
-  const containerTop = containerRect ? containerRect.top : 0;
+
+  const containerLeft = editorRect ? editorRect.left : containerRect ? containerRect.left : 0;
+  const containerTop = editorRect ? editorRect.top : containerRect ? containerRect.top : 56;
 
   const handleCreateStickyNote = (marker: CanvasMarker) => {
     if (!editor) return;
