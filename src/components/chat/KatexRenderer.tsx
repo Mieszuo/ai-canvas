@@ -11,9 +11,42 @@ export interface KatexRendererProps {
 export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className = '' }) => {
   if (!content) return null;
 
-  // Split text by display math ($$...$$ or \[...\]) and inline math ($...$ or \(...\))
-  const mathRegex = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\$[^$\n]+?\$|\\\([\s\S]+?\\\))/g;
-  const parts = content.split(mathRegex);
+  // Pre-process content: normalize LaTeX delimiters and unescaped math expressions
+  const normalizeMath = (input: string) => {
+    return input
+      // Convert \[ ... \] to $$ ... $$
+      .replace(/\\\[([\s\S]+?)\\\]/g, '$$$$$1$$$$')
+      // Convert \( ... \) to $ ... $
+      .replace(/\\\(([\s\S]+?)\\\)/g, '$$$1$$');
+  };
+
+  const normalized = normalizeMath(content);
+
+  // Split text by display math ($$...$$) and inline math ($...$)
+  const mathRegex = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g;
+  const parts = normalized.split(mathRegex);
+
+  const renderInlineMathOrText = (text: string, key: string) => {
+    // If text contains unescaped LaTeX symbols (e.g. \alpha, \frac, v_{0x}, \cdot, \Delta, etc.)
+    const containsLatex = /\\[a-zA-Z]+|[a-zA-Z]_[a-zA-Z0-9{]|[a-zA-Z]\^[0-9{]/.test(text);
+
+    if (containsLatex) {
+      try {
+        const html = katex.renderToString(text.trim(), { displayMode: false, throwOnError: false });
+        return (
+          <span
+            key={key}
+            className="inline-block px-0.5 font-medium align-baseline"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        );
+      } catch {
+        // Fallback to text
+      }
+    }
+
+    return <span key={key}>{text}</span>;
+  };
 
   const formatTextWithMarkdown = (text: string, baseKey: number | string) => {
     // Split text by lines to preserve paragraphs and linebreaks
@@ -28,10 +61,20 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
         const key = `${baseKey}-${lineIdx}-${subIdx}`;
 
         if (subPart.startsWith('**') && subPart.endsWith('**') && subPart.length >= 4) {
-          return <strong key={key} className="font-bold text-slate-900">{subPart.slice(2, -2)}</strong>;
+          const inner = subPart.slice(2, -2);
+          return (
+            <strong key={key} className="font-bold text-slate-900">
+              {renderInlineMathOrText(inner, `${key}-inner`)}
+            </strong>
+          );
         }
         if (subPart.startsWith('*') && subPart.endsWith('*') && subPart.length >= 2) {
-          return <em key={key} className="italic text-slate-700">{subPart.slice(1, -1)}</em>;
+          const inner = subPart.slice(1, -1);
+          return (
+            <em key={key} className="italic text-slate-700">
+              {renderInlineMathOrText(inner, `${key}-inner`)}
+            </em>
+          );
         }
         if (subPart.startsWith('`') && subPart.endsWith('`') && subPart.length >= 2) {
           return (
@@ -41,7 +84,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
           );
         }
 
-        return <span key={key}>{subPart}</span>;
+        return renderInlineMathOrText(subPart, key);
       });
 
       return (
@@ -57,18 +100,15 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
     return parts.map((part, index) => {
       if (!part) return null;
 
-      // 1. Display math: $$...$$ or \[...\]
-      if (
-        (part.startsWith('$$') && part.endsWith('$$') && part.length >= 4) ||
-        (part.startsWith('\\[') && part.endsWith('\\]') && part.length >= 4)
-      ) {
-        const math = part.startsWith('$$') ? part.slice(2, -2) : part.slice(2, -2);
+      // 1. Display math: $$...$$
+      if (part.startsWith('$$') && part.endsWith('$$') && part.length >= 4) {
+        const math = part.slice(2, -2).trim();
         try {
           const html = katex.renderToString(math, { displayMode: true, throwOnError: false });
           return (
             <div
               key={`math-disp-${index}`}
-              className="my-2.5 overflow-x-auto py-1 text-center font-medium"
+              className="my-2 overflow-x-auto py-1 text-center font-medium"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           );
@@ -77,18 +117,15 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
         }
       }
 
-      // 2. Inline math: $...$ or \(...\)
-      if (
-        (part.startsWith('$') && part.endsWith('$') && part.length >= 2) ||
-        (part.startsWith('\\(') && part.endsWith('\\)') && part.length >= 4)
-      ) {
-        const math = part.startsWith('$') ? part.slice(1, -1) : part.slice(2, -2);
+      // 2. Inline math: $...$
+      if (part.startsWith('$') && part.endsWith('$') && part.length >= 2) {
+        const math = part.slice(1, -1).trim();
         try {
           const html = katex.renderToString(math, { displayMode: false, throwOnError: false });
           return (
             <span
               key={`math-inline-${index}`}
-              className="inline-block px-0.5 font-medium"
+              className="inline-block px-0.5 font-medium align-baseline"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           );
@@ -97,7 +134,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
         }
       }
 
-      // 3. Regular text with markdown formatting (bold, italic, code, line breaks)
+      // 3. Regular text with markdown formatting & fallback LaTeX detection
       return (
         <span key={`text-${index}`}>
           {formatTextWithMarkdown(part, index)}

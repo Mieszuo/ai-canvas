@@ -320,10 +320,21 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
             evalResult.shortHint ||
             (evalResult.hasError ? 'Wykryto błąd w obliczeniach' : 'Krok poprawny');
 
+          const isMathFormula =
+            !rawFormula.startsWith('[') &&
+            !rawFormula.toLowerCase().includes('rysunek') &&
+            !rawFormula.toLowerCase().includes('schemat') &&
+            !rawFormula.startsWith('\\text{') &&
+            /[0-9=+\-*/^\\(){}<>]/.test(rawFormula);
+
+          const formattedFormula = isMathFormula
+            ? (rawFormula.startsWith('$') ? rawFormula : `$${rawFormula}$`)
+            : `*${rawFormula}*`;
+
           const boardEntry = {
             id: `board-step-${Date.now()}`,
             role: 'assistant',
-            content: `📐 **Zapisano na tablicy:** $${rawFormula}$\n\n${summary}`,
+            content: `📐 **Zapisano na tablicy:** ${formattedFormula}\n\n${summary}`,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           };
 
