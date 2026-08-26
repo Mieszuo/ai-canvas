@@ -118,11 +118,13 @@ export default function SettingsPage() {
       );
       if (openRouterKey) {
         localStorage.setItem('ai_canvas_openrouter_key', openRouterKey);
+      } else {
+        localStorage.removeItem('ai_canvas_openrouter_key');
       }
     }
 
     setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 2000);
+    setTimeout(() => setIsSaved(false), 2500);
   };
 
   const handleLogout = async () => {
@@ -146,13 +148,13 @@ export default function SettingsPage() {
   const isGuest = !userEmail;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50/80 text-slate-900 flex flex-col">
       {/* Top Bar */}
-      <header className="h-16 border-b border-slate-200 bg-white/90 backdrop-blur px-6 flex items-center justify-between sticky top-0 z-30">
+      <header className="h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur px-6 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-3">
           <Link
             href="/dashboard"
-            className="p-2 hover:bg-slate-100 rounded-xl text-slate-600 transition flex items-center gap-2 text-xs font-semibold"
+            className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 transition flex items-center gap-2 text-xs font-semibold"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Wróć do Dashboardu</span>
@@ -166,27 +168,27 @@ export default function SettingsPage() {
 
         <button
           onClick={handleSaveAll}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer"
         >
           {isSaved ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Save className="w-3.5 h-3.5" />}
           <span>{isSaved ? 'Zapisano zmiany!' : 'Zapisz ustawienia'}</span>
         </button>
       </header>
 
-      {/* Main Settings Layout with Left Sidebar */}
+      {/* Main Settings Layout with Sleek Left Sidebar */}
       <div className="max-w-6xl w-full mx-auto px-6 py-8 flex flex-col md:flex-row gap-8 flex-1">
         {/* Left Sidebar */}
-        <aside className="w-full md:w-64 shrink-0 space-y-1.5">
-          <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <aside className="w-full md:w-60 shrink-0 space-y-1">
+          <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Preferencje
           </div>
 
           <button
             onClick={() => setActiveTab('profile')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left transition ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-left transition ${
               activeTab === 'profile'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-200/60'
+                ? 'bg-blue-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
             }`}
           >
             <User className="w-4 h-4" />
@@ -195,10 +197,10 @@ export default function SettingsPage() {
 
           <button
             onClick={() => setActiveTab('tutor')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left transition ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-left transition ${
               activeTab === 'tutor'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-200/60'
+                ? 'bg-blue-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
             }`}
           >
             <Sparkles className="w-4 h-4" />
@@ -207,10 +209,10 @@ export default function SettingsPage() {
 
           <button
             onClick={() => setActiveTab('sentry')}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left transition ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-left transition ${
               activeTab === 'sentry'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-200/60'
+                ? 'bg-blue-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
             }`}
           >
             <Zap className="w-4 h-4" />
@@ -219,24 +221,24 @@ export default function SettingsPage() {
 
           <button
             onClick={() => setActiveTab('memory')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-left transition ${
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-left transition ${
               activeTab === 'memory'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-200/60'
+                ? 'bg-blue-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <Brain className="w-4 h-4" />
               <span>Pamięć Ucznia (pgvector)</span>
             </div>
-            {isGuest && <Lock className="w-3 h-3 opacity-60" />}
+            {isGuest && <Lock className="w-3.5 h-3.5 opacity-60" />}
           </button>
 
-          <div className="pt-6 mt-6 border-t border-slate-200/80">
+          <div className="pt-4 mt-4 border-t border-slate-200/80">
             {!isGuest ? (
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-red-600 hover:bg-red-50 transition"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Wyloguj się</span>
@@ -244,7 +246,7 @@ export default function SettingsPage() {
             ) : (
               <Link
                 href="/login"
-                className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold text-blue-600 hover:bg-blue-50 transition block"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-blue-600 hover:bg-blue-50 transition block"
               >
                 <User className="w-4 h-4" />
                 <span>Zaloguj się / Rejestracja</span>
@@ -253,8 +255,8 @@ export default function SettingsPage() {
           </div>
         </aside>
 
-        {/* Right Content Panel */}
-        <main className="flex-1 bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-xs">
+        {/* Right Content Panel with Crisp Modern Radius */}
+        <main className="flex-1 bg-white rounded-xl border border-slate-200/80 p-6 md:p-8 shadow-xs">
           {/* TAB 1: Profile & Education */}
           {activeTab === 'profile' && (
             <div className="space-y-6">
@@ -267,7 +269,7 @@ export default function SettingsPage() {
 
               {/* Guest banner if not logged in */}
               {isGuest && (
-                <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl flex items-start gap-3 text-xs text-amber-900">
+                <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-lg flex items-start gap-3 text-xs text-amber-900">
                   <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <p className="font-bold">Korzystasz z aplikacji w Trybie Gościa</p>
@@ -286,10 +288,10 @@ export default function SettingsPage() {
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Status Konta:
                   </label>
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-center justify-between">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 flex items-center justify-between">
                     <span>{userEmail || 'Uczeń Gość (Lokalna sesja)'}</span>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded ${
                         userEmail
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-slate-200 text-slate-700'
@@ -304,7 +306,7 @@ export default function SettingsPage() {
                   <label className="text-xs font-bold text-slate-700 block mb-1.5">
                     Poziom zaawansowania:
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {[
                       { id: 'primary', label: 'Szkoła podstawowa', desc: 'Klasy 4-8, ułamki, proste równania' },
                       { id: 'secondary_basic', label: 'Średnia — podstawowa', desc: 'Matura podstawowa, funkcje' },
@@ -315,7 +317,7 @@ export default function SettingsPage() {
                         key={lvl.id}
                         type="button"
                         onClick={() => setEducationLevel(lvl.id)}
-                        className={`p-3 rounded-2xl border text-left transition ${
+                        className={`p-3 rounded-lg border text-left transition ${
                           educationLevel === lvl.id
                             ? 'border-blue-600 bg-blue-50/60 shadow-2xs font-bold text-blue-900'
                             : 'border-slate-200 hover:border-slate-300'
@@ -346,7 +348,7 @@ export default function SettingsPage() {
                           key={subj.id}
                           type="button"
                           onClick={() => toggleSubject(subj.id)}
-                          className={`p-2.5 rounded-xl border text-xs font-semibold transition flex items-center justify-between ${
+                          className={`p-2.5 rounded-lg border text-xs font-semibold transition flex items-center justify-between ${
                             isSelected
                               ? 'border-blue-600 bg-blue-50 text-blue-900'
                               : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -400,7 +402,7 @@ export default function SettingsPage() {
                         key={style.id}
                         type="button"
                         onClick={() => setTutorStyle(style.id)}
-                        className={`w-full p-3.5 rounded-2xl border text-left transition ${
+                        className={`w-full p-3.5 rounded-lg border text-left transition ${
                           tutorStyle === style.id
                             ? 'border-blue-600 bg-blue-50/60 shadow-2xs font-bold text-blue-900'
                             : 'border-slate-200 hover:border-slate-300'
@@ -427,7 +429,7 @@ export default function SettingsPage() {
                         key={v.id}
                         type="button"
                         onClick={() => setTutorVerbosity(v.id)}
-                        className={`p-2.5 rounded-xl border text-center text-xs transition ${
+                        className={`p-2.5 rounded-lg border text-center text-xs transition ${
                           tutorVerbosity === v.id
                             ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
                             : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -448,54 +450,41 @@ export default function SettingsPage() {
               <div>
                 <h2 className="text-base font-bold text-slate-900">Live Sentry & Integracje AI</h2>
                 <p className="text-xs text-slate-500">
-                  Konfiguracja silnika weryfikacji w czasie rzeczywistym i kluczy API.
+                  Parametry weryfikacji w czasie rzeczywistym oraz własny klucz API.
                 </p>
               </div>
 
-              <div className="space-y-5">
+              <div className="space-y-4">
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                    Czułość weryfikacji Live Sentry:
+                    Czułość weryfikatora Live:
                   </label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-3 gap-2">
                     {[
-                      {
-                        id: 'balanced',
-                        title: '⚡ Na bieżąco',
-                        desc: 'Dymki ze wskazówkami w miejscu pisma (x, y) + wskaźnik w Live HUD.',
-                      },
-                      {
-                        id: 'hud_only',
-                        title: '💡 Dyskretnie (Tylko HUD)',
-                        desc: 'Tylko cichy wskaźnik stanu w pasku HUD bez wyskakujących dymków na tablicy.',
-                      },
+                      { id: 'strict', label: 'Rygorystyczna (każdy krok)' },
+                      { id: 'balanced', label: 'Zrównoważona' },
+                      { id: 'lenient', label: 'Tylko kluczowe błędy' },
                     ].map((sens) => (
                       <button
                         key={sens.id}
                         type="button"
                         onClick={() => setLiveSensitivity(sens.id)}
-                        className={`p-3.5 rounded-2xl border text-left transition ${
+                        className={`p-2.5 rounded-lg border text-center text-xs transition ${
                           liveSensitivity === sens.id
-                            ? 'border-blue-600 bg-blue-50/60 shadow-2xs font-bold text-blue-900'
-                            : 'border-slate-200 hover:border-slate-300'
+                            ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
+                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        <div className="text-xs mb-0.5">{sens.title}</div>
-                        <div className="text-[11px] text-slate-500 font-normal">{sens.desc}</div>
+                        {sens.label}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold text-slate-700">
-                      Opóźnienie weryfikacji (Debounce):
-                    </label>
-                    <span className="text-xs font-mono font-bold text-blue-600">
-                      {debounceTime.toFixed(1)}s
-                    </span>
-                  </div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                    Czas oczekiwania po zakończeniu pisania (Debounce): {debounceTime}s
+                  </label>
                   <input
                     type="range"
                     min="0.8"
@@ -503,95 +492,88 @@ export default function SettingsPage() {
                     step="0.1"
                     value={debounceTime}
                     onChange={(e) => setDebounceTime(parseFloat(e.target.value))}
-                    className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                    className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
                   />
-                  <span className="text-[10px] text-slate-400 block mt-1">
-                    Czas oczekiwania od ostatniego pociągnięcia pędzla przed uruchomieniem weryfikacji.
-                  </span>
+                  <div className="flex justify-between text-[10px] text-slate-400 mt-1">
+                    <span>Szybko (0.8s)</span>
+                    <span>Standardowo (1.2s)</span>
+                    <span>Spokojnie (2.5s)</span>
+                  </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100">
-                  <label className="text-xs font-bold text-slate-700 block mb-1 flex items-center gap-1.5">
+                <div className="pt-4 border-t border-slate-100 space-y-2">
+                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                     <Key className="w-3.5 h-3.5 text-blue-600" />
-                    Własny klucz OpenRouter API (opcjonalny):
+                    <span>Własny klucz OpenRouter API (Opcjonalnie):</span>
                   </label>
+                  <p className="text-[11px] text-slate-500">
+                    Domyślnie aplikacja korzysta z wbudowanej konfiguracji. Możesz podać swój klucz OpenRouter, aby odblokować dowolne modele.
+                  </p>
                   <input
                     type="password"
                     value={openRouterKey}
                     onChange={(e) => setOpenRouterKey(e.target.value)}
                     placeholder="sk-or-v1-..."
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 font-mono"
+                    className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
                   />
-                  <span className="text-[10px] text-slate-400 block mt-1">
-                    Domyślnie aplikacja korzysta z wbudowanych darmowych modeli wizyjnych i tekstowych.
-                  </span>
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 4: Memory (pgvector) */}
+          {/* TAB 4: Student Memory */}
           {activeTab === 'memory' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-base font-bold text-slate-900">Pamięć Asocjacyjna Ucznia (`pgvector`)</h2>
+                <h2 className="text-base font-bold text-slate-900">Długoterminowa Pamięć Ucznia (pgvector)</h2>
                 <p className="text-xs text-slate-500">
-                  Wzorce błędów, nawyków i opanowanych pojęć zapisane w semantycznej bazie wektorowej.
+                  Wzorce i nawyki zidentyfikowane przez asynchronicznego Reflector Workera.
                 </p>
               </div>
 
-              {/* Locked state for guests */}
               {isGuest ? (
-                <div className="p-8 text-center bg-slate-50 rounded-3xl border border-slate-200 space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
-                    <Lock className="w-6 h-6" />
+                <div className="p-6 bg-slate-50 border border-slate-200 rounded-xl text-center space-y-3">
+                  <div className="w-10 h-10 rounded-lg bg-slate-200 text-slate-600 flex items-center justify-center mx-auto">
+                    <Lock className="w-5 h-5" />
                   </div>
-                  <div className="space-y-1 max-w-sm mx-auto">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Wymagane zalogowane konto
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
-                      Pamięć długotrwała w `pgvector`, asocjacyjny profil trudności oraz automatyczna synteza błędów przez Reflector Agenta wymagają aktywnego konta.
-                    </p>
-                  </div>
+                  <h3 className="text-xs font-bold text-slate-800">Wymagane zalogowanie</h3>
+                  <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                    Baza wiedzy i pamięć semantyczna pgvector są aktywne dla zalogowanych użytkowników.
+                  </p>
                   <Link
                     href="/login"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition"
+                    className="inline-block px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-semibold shadow-sm hover:bg-blue-700 transition"
                   >
-                    Zaloguj się lub Zarejestruj
+                    Zaloguj się teraz
                   </Link>
-                </div>
-              ) : memories.length === 0 ? (
-                <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                  <Brain className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs text-slate-600 font-semibold mb-1">
-                    Brak zarejestrowanych wzorców w pgvector
-                  </p>
-                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                    W miarę rozwiązywania zadań na tablicy, Reflector Agent automatycznie zapisze Twoje postępy.
-                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {memories.map((mem) => (
-                    <div
-                      key={mem.id}
-                      className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
-                            {mem.memoryType}
-                          </span>
-                          <span className="text-xs font-bold text-slate-800">{mem.concept}</span>
-                        </div>
-                        <p className="text-xs text-slate-600">{mem.description}</p>
-                      </div>
-                      <span className="text-[10px] font-mono text-slate-400">
-                        x{mem.occurrenceCount}
-                      </span>
+                  {memories.length === 0 ? (
+                    <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
+                      Brak zarejestrowanych wzorców. Rozpocznij rozwiązywanie zadań na tablicy, a AI zacznie budować Twój profil wiedzy.
                     </div>
-                  ))}
+                  ) : (
+                    <div className="space-y-2">
+                      {memories.map((mem) => (
+                        <div
+                          key={mem.id}
+                          className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs flex items-center justify-between"
+                        >
+                          <div>
+                            <span className="font-semibold text-slate-800">{mem.concept}</span>
+                            <p className="text-[11px] text-slate-600 mt-0.5">{mem.description}</p>
+                            <span className="text-[10px] text-slate-400 block mt-0.5">
+                              Typ: {mem.memoryType} • Wystąpień: {mem.occurrenceCount}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(mem.lastDetectedAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

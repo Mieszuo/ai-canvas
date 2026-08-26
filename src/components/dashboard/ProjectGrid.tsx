@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Folder, Clock, MoreVertical, Plus, Trash2, Edit2, Check, X } from 'lucide-react';
+import { Folder, Clock, Trash2, Edit2, Check, X } from 'lucide-react';
 
 export interface ProjectItem {
   id: string;
@@ -51,17 +51,17 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
       </div>
 
       {projects.length === 0 ? (
-        <div className="p-12 text-center bg-white rounded-3xl border border-dashed border-slate-200 shadow-2xs">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
-            <Folder className="w-6 h-6" />
+        <div className="p-10 text-center bg-white rounded-xl border border-dashed border-slate-200 shadow-2xs">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+            <Folder className="w-5 h-5" />
           </div>
-          <h3 className="text-sm font-bold text-slate-800 mb-1">Brak zapisanych tablic</h3>
+          <h3 className="text-xs font-bold text-slate-800 mb-1">Brak zapisanych tablic</h3>
           <p className="text-xs text-slate-500 mb-4 max-w-sm mx-auto">
             Stwórz swoją pierwszą tablicę z inteligentnym asystentem AI, aby rozpocząć naukę.
           </p>
           <button
             onClick={onNewProject}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-sm cursor-pointer"
+            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition shadow-2xs cursor-pointer"
           >
             Stwórz nową tablicę
           </button>
@@ -71,11 +71,11 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           {projects.map((proj) => (
             <div
               key={proj.id}
-              className="group relative bg-white rounded-2xl border border-slate-200/90 hover:border-blue-400 hover:shadow-lg transition-all flex flex-col justify-between p-3.5"
+              className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between p-3.5 shadow-2xs"
             >
               <Link href={`/canvas/${proj.id}`} className="block flex-1">
                 {/* Visual Thumbnail Preview Container */}
-                <div className="w-full h-28 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden mb-3 group-hover:border-blue-200 transition-colors relative">
+                <div className="w-full h-28 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden mb-3 group-hover:border-blue-200 transition-colors relative">
                   {proj.thumbnailUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -85,7 +85,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                     />
                   ) : (
                     <div className="text-slate-300 group-hover:text-blue-500 group-hover:scale-110 transition flex flex-col items-center gap-1">
-                      <Folder className="w-9 h-9" />
+                      <Folder className="w-8 h-8" />
                       <span className="text-[10px] text-slate-400 font-medium">Otwórz tablicę</span>
                     </div>
                   )}
@@ -106,7 +106,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                         if (e.key === 'Enter') handleSaveRename(proj.id);
                         if (e.key === 'Escape') setEditingId(null);
                       }}
-                      className="text-xs font-bold px-2 py-0.5 border border-blue-400 rounded-lg focus:outline-none w-full"
+                      className="text-xs font-bold px-2 py-0.5 border border-blue-400 rounded-md focus:outline-none w-full"
                     />
                     <button
                       onClick={() => handleSaveRename(proj.id)}
@@ -149,8 +149,8 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
               </Link>
 
               {/* Card Footer */}
-              <div className="pt-2.5 mt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+              <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                   {proj.category}
                 </span>
                 <button
@@ -161,7 +161,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                       onDeleteProject(proj.id);
                     }
                   }}
-                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
                   title="Usuń tablicę"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
