@@ -230,7 +230,7 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {MATH_TEMPLATES.map((tmpl) => (
+            {MATH_TEMPLATES.slice(1, 5).map((tmpl) => (
               <div
                 key={tmpl.id}
                 className="p-4 rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-md transition flex flex-col justify-between space-y-4"

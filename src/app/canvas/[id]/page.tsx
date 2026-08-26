@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, use } from 'react';
 import dynamic from 'next/dynamic';
 import { TutorPanel } from '@/components/chat/TutorPanel';
+import { getTemplateById } from '@/lib/templates/math-templates';
 import type { StepContext } from '@/lib/types/education';
 
 // Dynamic import for Tldraw to prevent SSR window issues
@@ -11,33 +12,46 @@ const TldrawCanvas = dynamic(
   { ssr: false }
 );
 
-export default function CanvasPage({ params }: { params: Promise<{ id: string }> }) {
-  const [resolvedParams, setResolvedParams] = React.useState<{ id: string } | null>(null);
-  const [isChatOpen, setIsChatOpen] = useState(true); // Default open on new board to set up goal
+export default function CanvasPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ template?: string }>;
+}) {
+  const resolvedParams = use(params);
+  const resolvedSearchParams = searchParams ? use(searchParams) : undefined;
+
+  const [isChatOpen, setIsChatOpen] = useState(true);
   const [taskGoal, setTaskGoal] = useState<string>('');
   const [initialContextHint, setInitialContextHint] = useState<string | undefined>();
   const [recentSteps, setRecentSteps] = useState<StepContext[]>([]);
 
   useEffect(() => {
-    params.then((p) => {
-      setResolvedParams(p);
+    if (typeof window !== 'undefined' && resolvedParams) {
+      const id = resolvedParams.id;
+      const savedGoal =
+        localStorage.getItem(`ai_canvas_task_goal_${id}`) ||
+        localStorage.getItem(`ai_canvas_goal_${id}`);
 
-      if (typeof window !== 'undefined') {
-        const savedGoal = localStorage.getItem(`ai_canvas_task_goal_${p.id}`);
-        if (savedGoal) {
-          setTaskGoal(savedGoal);
-        }
-
-        const savedChat = localStorage.getItem('ai_canvas_chat_open');
-        if (savedChat !== null) {
-          setIsChatOpen(savedChat === 'true');
-        } else {
-          // If fresh session without task, keep chat open to welcome the student
-          setIsChatOpen(!savedGoal);
+      if (savedGoal) {
+        setTaskGoal(savedGoal);
+      } else if (resolvedSearchParams?.template) {
+        const tmpl = getTemplateById(resolvedSearchParams.template);
+        if (tmpl) {
+          setTaskGoal(tmpl.taskGoal || tmpl.title);
+          localStorage.setItem(`ai_canvas_task_goal_${id}`, tmpl.taskGoal || tmpl.title);
         }
       }
-    });
-  }, [params]);
+
+      const savedChat = localStorage.getItem('ai_canvas_chat_open');
+      if (savedChat !== null) {
+        setIsChatOpen(savedChat === 'true');
+      } else {
+        setIsChatOpen(!savedGoal);
+      }
+    }
+  }, [resolvedParams, resolvedSearchParams]);
 
   const handleSetTaskGoal = (goal: string) => {
     setTaskGoal(goal);

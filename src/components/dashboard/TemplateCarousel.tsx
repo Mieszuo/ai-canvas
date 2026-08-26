@@ -1,27 +1,39 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, Sparkles, BookOpen } from 'lucide-react';
+import { ArrowRight, Sparkles, BookOpen, GraduationCap } from 'lucide-react';
 import { KatexRenderer } from '../chat/KatexRenderer';
 import { MATH_TEMPLATES, MathTemplate } from '../../lib/templates/math-templates';
 
 export interface TemplateCarouselProps {
+  templates?: MathTemplate[];
+  userEducationLevelLabel?: string;
   onSelectTemplate: (template: MathTemplate) => void;
 }
 
-export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({ onSelectTemplate }) => {
+export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({
+  templates = MATH_TEMPLATES,
+  userEducationLevelLabel,
+  onSelectTemplate,
+}) => {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-blue-600" />
           <h2 className="text-sm font-bold text-slate-800">Gotowe szablony edukacyjne</h2>
+          {userEducationLevelLabel && (
+            <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+              <GraduationCap className="w-3 h-3" />
+              {userEducationLevelLabel}
+            </span>
+          )}
         </div>
-        <span className="text-xs text-slate-400">Wybierz szablon lub zacznij od zera</span>
+        <span className="text-xs text-slate-400">Wybierz zadanie, aby rozpocząć naukę</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {MATH_TEMPLATES.map((tmpl) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {templates.map((tmpl) => (
           <div
             key={tmpl.id}
             onClick={() => onSelectTemplate(tmpl)}
@@ -44,10 +56,10 @@ export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({ onSelectTemp
             </div>
 
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <div className="text-xs text-slate-700 font-mono">
+              <div className="text-xs text-slate-700 font-mono truncate max-w-[170px]">
                 <KatexRenderer content={`$${tmpl.sampleFormula}$`} />
               </div>
-              <div className="w-6 h-6 rounded-lg bg-slate-100 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition">
+              <div className="w-6 h-6 rounded-lg bg-slate-100 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition shrink-0 ml-2">
                 <ArrowRight className="w-3 h-3" />
               </div>
             </div>
