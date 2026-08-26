@@ -115,6 +115,17 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   }, [projectId]);
 
   useEffect(() => {
+    const handleFocus = () => {
+      const el = document.getElementById('chat-main-input');
+      if (el) {
+        el.focus();
+      }
+    };
+    window.addEventListener('ai_canvas_focus_task_input', handleFocus);
+    return () => window.removeEventListener('ai_canvas_focus_task_input', handleFocus);
+  }, []);
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       const savedTier = localStorage.getItem('ai_canvas_selected_tier') as ModelTier;
       if (savedTier && ['fast', 'medium', 'pro'].includes(savedTier)) {
@@ -213,6 +224,14 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     setInput('');
     setAttachedFiles([]);
     setIsLoading(true);
+
+    // If no task goal is set yet and user typed a problem in chat, adopt it as taskGoal
+    if (!taskGoal && onSetTaskGoal && text.length > 5 && !isExplainAction) {
+      const cleaned = text.replace(/^(zadanie:|treść:|zadanie to:|oblicz|rozwiąż)/i, '').trim();
+      if (cleaned.length > 3) {
+        onSetTaskGoal(text.length < 65 ? text : text.slice(0, 65) + '...');
+      }
+    }
 
     const assistantMsgId = `ai-${Date.now()}`;
     const initialAssistantMsg: ChatMessage = {
@@ -544,10 +563,11 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
 
         {/* Text Input */}
         <input
+          id="chat-main-input"
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Wpisz treść zadania lub zadaj pytanie..."
+          placeholder={taskGoal ? "Napisz do Mentora AI..." : "Wpisz treść zadania lub załącz zdjęcie..."}
           className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1.5 focus:ring-blue-500 transition"
         />
 

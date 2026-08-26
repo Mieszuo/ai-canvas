@@ -33,6 +33,11 @@ export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
     if (!isChatOpen) {
       onToggleChat();
     }
+    if (typeof window !== 'undefined') {
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('ai_canvas_focus_task_input'));
+      }, 100);
+    }
   };
 
   const handleSaveTitle = () => {
@@ -93,16 +98,16 @@ export const CanvasTopBar: React.FC<CanvasTopBarProps> = ({
         </div>
       </div>
 
-      {/* Center section: Active Task Goal */}
+      {/* Center section: Active Task Goal Button -> Directly opens Chat */}
       <div className="hidden md:flex items-center">
         <button
           onClick={handleOpenChatForGoal}
-          className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100/90 border border-blue-200 text-blue-950 text-xs font-semibold transition group cursor-pointer shadow-2xs"
-          title="Kliknij, aby omówić lub zmienić cel zadania z Mentorem AI"
+          className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100/90 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs font-semibold transition group cursor-pointer shadow-2xs"
+          title="Kliknij, aby podać treść zadania lub załączyć zdjęcie w czacie z Mentorem AI"
         >
           <Target className="w-3.5 h-3.5 text-blue-600 group-hover:scale-110 transition-transform" />
           <span className="truncate max-w-sm">
-            {taskGoal ? `Zadanie: ${taskGoal}` : '🎯 Kliknij, aby zadać lub wybrać zadanie w czacie →'}
+            {taskGoal ? `Zadanie: ${taskGoal}` : '🎯 Podaj treść zadania w czacie →'}
           </span>
         </button>
       </div>
