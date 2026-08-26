@@ -63,7 +63,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
       content: taskGoal
         ? `Cześć! Pracujemy nad zadaniem: **${taskGoal}**.\nPisz swoje obliczenia na tablicy, a ja będę weryfikować Twój tok rozumowania na bieżąco!`
         : 'Cześć! Jestem Twoim Mentorem AI.\nWpisz treść zadania, nad którym pracujesz (lub załącz zdjęcie ze zbioru zadań), a będę czuwać nad Twoimi krokami na tablicy!',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: '',
     },
   ]);
   const [input, setInput] = useState('');
@@ -418,13 +418,16 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
                   <span className="text-[11px]">Mentor myśli...</span>
                 </div>
               )}
-              <span
-                className={`block text-[9px] mt-1 text-right ${
-                  msg.role === 'user' ? 'text-blue-200' : 'text-slate-400'
-                }`}
-              >
-                {msg.timestamp}
-              </span>
+              {msg.timestamp && (
+                <span
+                  suppressHydrationWarning
+                  className={`block text-[9px] mt-1 text-right ${
+                    msg.role === 'user' ? 'text-blue-200' : 'text-slate-400'
+                  }`}
+                >
+                  {msg.timestamp}
+                </span>
+              )}
             </div>
           </div>
         ))}
