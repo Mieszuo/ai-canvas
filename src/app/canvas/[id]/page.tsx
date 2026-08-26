@@ -87,7 +87,7 @@ export default function CanvasPage({
   }
 
   return (
-    <div className="flex w-full h-screen overflow-hidden bg-slate-900">
+    <div className="flex w-full h-screen overflow-hidden bg-white">
       <div className="flex-1 relative h-full">
         <TldrawCanvas
           projectId={resolvedParams.id}

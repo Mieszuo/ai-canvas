@@ -331,51 +331,49 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           : 'translate-x-full opacity-0 pointer-events-none -mr-80 md:-mr-96'
       }`}
     >
-      {/* 1. Header */}
-      <div className="p-3.5 border-b border-slate-200 bg-slate-50/90 flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-blue-600 text-white rounded-lg shadow-sm">
-              <Bot className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-xs font-bold text-slate-800">Sokratejski Mentor AI</h2>
-              <span className="text-[10px] text-slate-500 flex items-center gap-1">
-                <Sparkles className="w-2.5 h-2.5 text-blue-500" />
-                Wspólny kontekst z Live Canvas
-              </span>
-            </div>
+      {/* 1. Header (Pixel-perfect alignment with CanvasTopBar h-14) */}
+      <div className="h-14 px-4 border-b border-slate-200 bg-white flex items-center justify-between shrink-0 select-none">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 bg-blue-600 text-white rounded-lg shadow-2xs">
+            <Bot className="w-4 h-4" />
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/80 rounded-lg transition cursor-pointer"
-            title="Schowaj panel czatu"
-          >
-            <PanelRightClose className="w-4 h-4 text-slate-600" />
-          </button>
+          <div>
+            <h2 className="text-xs font-bold text-slate-800">Sokratejski Mentor AI</h2>
+            <span className="text-[10px] text-slate-400 flex items-center gap-1">
+              <Sparkles className="w-2.5 h-2.5 text-blue-500" />
+              Wspólny kontekst z Live Canvas
+            </span>
+          </div>
         </div>
-
-        {/* Active Task Goal Pill when goal is set */}
-        {taskGoal && (
-          <div className="px-3 py-1.5 bg-blue-50/80 border border-blue-200/90 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
-            <div className="flex items-center gap-1.5 truncate">
-              <Target className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-              <span className="truncate text-[11px] font-semibold text-blue-950">
-                Zadanie: {taskGoal}
-              </span>
-            </div>
-            {onSetTaskGoal && (
-              <button
-                onClick={() => onSetTaskGoal('')}
-                className="p-1 text-slate-400 hover:text-slate-600 hover:bg-blue-100 rounded-md transition cursor-pointer"
-                title="Wyczyść cel zadania"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-        )}
+        <button
+          onClick={onClose}
+          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-all duration-150 cursor-pointer hover:scale-105 active:scale-95"
+          title="Schowaj panel czatu"
+        >
+          <PanelRightClose className="w-4 h-4 text-slate-600" />
+        </button>
       </div>
+
+      {/* Active Task Goal Sub-header when goal is set */}
+      {taskGoal && (
+        <div className="px-4 py-2 bg-blue-50/70 border-b border-blue-100 flex items-center justify-between text-xs animate-in fade-in shrink-0">
+          <div className="flex items-center gap-1.5 truncate">
+            <Target className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <span className="truncate text-[11px] font-semibold text-blue-950">
+              Zadanie: {taskGoal}
+            </span>
+          </div>
+          {onSetTaskGoal && (
+            <button
+              onClick={() => onSetTaskGoal('')}
+              className="p-1 text-slate-400 hover:text-slate-600 hover:bg-blue-100 rounded-md transition cursor-pointer hover:scale-105 active:scale-95"
+              title="Wyczyść cel zadania"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 2. Messages List */}
       <div className="flex-1 p-4 overflow-y-auto space-y-4">
