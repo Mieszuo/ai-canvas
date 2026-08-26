@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import type { Editor } from '@tldraw/tldraw';
 import { Bot, Lightbulb, MessageSquare, StickyNote, X, Sparkles, BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
 import { KatexRenderer } from '../chat/KatexRenderer';
@@ -19,6 +19,7 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
   onDismissMarker,
   onMarkerClick,
 }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [, setTick] = useState(0);
   const [activeChip, setActiveChip] = useState<{ [markerId: string]: 'clue' | 'formula' | null }>({});
 
@@ -36,6 +37,11 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
   if (markers.length === 0 || !editor) return null;
 
   const zoom = editor.getZoomLevel();
+
+  // Measure container viewport offset to anchor overlay elements pixel-perfectly to canvas strokes
+  const containerRect = containerRef.current?.getBoundingClientRect();
+  const containerLeft = containerRect ? containerRect.left : 0;
+  const containerTop = containerRect ? containerRect.top : 0;
 
   const handleCreateStickyNote = (marker: CanvasMarker) => {
     if (!editor) return;
@@ -67,12 +73,19 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
   };
 
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden z-20 select-none">
+    <div
+      ref={containerRef}
+      className="absolute inset-0 pointer-events-none overflow-hidden z-20 select-none"
+    >
       {markers.map((marker) => {
-        // Convert page coordinates to screen coordinates
+        // Convert page coordinates to screen coordinates and subtract container offset
         const targetX = marker.bbox ? marker.bbox.x : marker.x;
         const targetY = marker.bbox ? marker.bbox.y : marker.y;
-        const screenPos = editor.pageToScreen({ x: targetX, y: targetY });
+        const rawScreenPos = editor.pageToScreen({ x: targetX, y: targetY });
+
+        const screenX = rawScreenPos.x - containerLeft;
+        const screenY = rawScreenPos.y - containerTop;
+
         const bboxWidth = (marker.bbox?.width || 140) * zoom;
         const bboxHeight = (marker.bbox?.height || 50) * zoom;
 
@@ -81,28 +94,46 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
 
         return (
           <React.Fragment key={marker.id}>
-            {/* 1. Glowing Highlighting Bounding Box around the calculation or question */}
+            {/* 1. Literal Stroke Outline Glow (podświetlenie samych narysowanych kresek) */}
+            {marker.strokeSvg && (
+              <div
+                style={{
+                  left: `${screenX}px`,
+                  top: `${screenY}px`,
+                  width: `${bboxWidth}px`,
+                  height: `${bboxHeight}px`,
+                }}
+                className={`absolute pointer-events-none transition-all duration-300 ${
+                  isAnswer
+                    ? 'drop-shadow-[0_0_12px_rgba(59,130,246,0.7)]'
+                    : 'drop-shadow-[0_0_12px_rgba(245,158,11,0.8)]'
+                }`}
+                dangerouslySetInnerHTML={{ __html: marker.strokeSvg }}
+              />
+            )}
+
+            {/* 2. Sleek Pixel-Perfect Bounding Frame around calculation */}
             {marker.bbox && (
               <div
                 style={{
-                  left: `${screenPos.x}px`,
-                  top: `${screenPos.y}px`,
+                  left: `${screenX}px`,
+                  top: `${screenY}px`,
                   width: `${Math.max(bboxWidth, 90)}px`,
                   height: `${Math.max(bboxHeight, 40)}px`,
                 }}
-                className={`absolute pointer-events-auto rounded-xl border-2 shadow-lg transition-all ${
+                className={`absolute pointer-events-auto rounded-2xl border-2 transition-all ${
                   isAnswer
-                    ? 'border-blue-500 bg-blue-500/10 ring-4 ring-blue-400/20'
-                    : 'border-amber-500 bg-amber-500/15 ring-4 ring-amber-400/25 animate-pulse'
+                    ? 'border-blue-500/80 bg-blue-500/5 ring-4 ring-blue-400/15'
+                    : 'border-amber-500/80 bg-amber-500/10 ring-4 ring-amber-400/20 animate-pulse'
                 }`}
               />
             )}
 
-            {/* 2. Rich On-Canvas Speech Card / Mentor Note */}
+            {/* 3. Rich On-Canvas Speech Card / Mentor Note pinned to bottom of formula */}
             <div
               style={{
-                left: `${screenPos.x + bboxWidth / 2}px`,
-                top: `${screenPos.y + bboxHeight + 14}px`,
+                left: `${screenX + bboxWidth / 2}px`,
+                top: `${screenY + bboxHeight + 14}px`,
               }}
               className="absolute -translate-x-1/2 pointer-events-auto max-w-sm w-88 md:w-96 bg-slate-900/95 backdrop-blur text-white rounded-xl p-4 shadow-2xl border border-slate-700/80 animate-in fade-in zoom-in-95 duration-200"
             >
@@ -141,7 +172,7 @@ export const CanvasBadgeOverlay: React.FC<CanvasBadgeOverlayProps> = ({
                 </button>
               </div>
 
-              {/* Thoughtful, longer response text with KaTeX */}
+              {/* Thoughtful response text with KaTeX */}
               <div className="text-xs text-slate-200 leading-relaxed space-y-2 relative z-10 py-1 max-h-48 overflow-y-auto">
                 <KatexRenderer
                   content={marker.thoughtfulResponse || marker.tooltipText}

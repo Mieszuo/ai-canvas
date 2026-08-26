@@ -39,6 +39,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
 }) => {
   const [title, setTitle] = useState(initialTitle);
   const [isLiveActive, setIsLiveActive] = useState(true);
+  const [interventionMode, setInterventionMode] = useState<'quiet' | 'active'>('quiet');
   const [hudStatus, setHudStatus] = useState<HUDStatus>('idle');
   const [currentHint, setCurrentHint] = useState<string | undefined>();
   const [recognizedLatex, setRecognizedLatex] = useState<string | undefined>();
@@ -61,6 +62,10 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       if (savedLive !== null) {
         setIsLiveActive(savedLive === 'true');
       }
+      const savedMode = localStorage.getItem('ai_canvas_intervention_mode') as 'quiet' | 'active';
+      if (savedMode === 'quiet' || savedMode === 'active') {
+        setInterventionMode(savedMode);
+      }
     }
 
     projectsRepoRef.current.getProject(projectId).then((record) => {
@@ -82,6 +87,16 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
       const next = !prev;
       if (typeof window !== 'undefined') {
         localStorage.setItem('ai_canvas_live_active', String(next));
+      }
+      return next;
+    });
+  };
+
+  const handleToggleInterventionMode = () => {
+    setInterventionMode((prev) => {
+      const next = prev === 'quiet' ? 'active' : 'quiet';
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('ai_canvas_intervention_mode', next);
       }
       return next;
     });
@@ -159,25 +174,50 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         return;
       }
 
-      // Compute unified cluster bounding box across all active shapes on canvas
+      // Collect valid shape bounds and filter isolated stray outlier dots (< 8px)
+      const validShapes: { shape: any; b: { x: number; y: number; w: number; h: number } }[] = [];
+      for (const shape of mathShapes) {
+        const b = editor.getShapePageBounds(shape) || (editor.getShapeGeometry(shape) as any)?.bounds;
+        if (b && (b.w > 0 || b.h > 0)) {
+          validShapes.push({
+            shape,
+            b: { x: b.x, y: b.y, w: b.w || (b as any).width || 0, h: b.h || (b as any).height || 0 },
+          });
+        }
+      }
+
+      if (validShapes.length === 0) {
+        setHudStatus('idle');
+        return;
+      }
+
+      const hasSubstantial = validShapes.some((s) => s.b.w > 12 || s.b.h > 12);
+      const filteredShapes = hasSubstantial
+        ? validShapes.filter((s) => {
+            const isTinyDot = s.b.w < 8 && s.b.h < 8;
+            if (!isTinyDot) return true;
+            return validShapes.some(
+              (other) =>
+                (other.b.w >= 12 || other.b.h >= 12) &&
+                Math.hypot(s.b.x - other.b.x, s.b.y - other.b.y) < 90
+            );
+          })
+        : validShapes;
+
       let minX = Infinity;
       let minY = Infinity;
       let maxX = -Infinity;
       let maxY = -Infinity;
 
-      for (const shape of mathShapes) {
-        const b = editor.getShapePageBounds(shape) || (editor.getShapeGeometry(shape) as any)?.bounds;
-        if (b) {
-          minX = Math.min(minX, b.x);
-          minY = Math.min(minY, b.y);
-          maxX = Math.max(maxX, b.x + (b.w || (b as any).width || 0));
-          maxY = Math.max(maxY, b.y + (b.h || (b as any).height || 0));
-        }
+      for (const { b } of filteredShapes) {
+        minX = Math.min(minX, b.x);
+        minY = Math.min(minY, b.y);
+        maxX = Math.max(maxX, b.x + b.w);
+        maxY = Math.max(maxY, b.y + b.h);
       }
 
-      const paddingX = 24;
-      const paddingY = 20;
-
+      const paddingX = 20;
+      const paddingY = 16;
       const clusterBbox =
         isFinite(minX) && isFinite(minY) && maxX > minX && maxY > minY
           ? {
@@ -195,6 +235,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
 
       const drawShapeIds = mathShapes.filter((s) => s.type === 'draw').map((s) => s.id);
       let rawFormula = '';
+      let strokeSvgContent: string | undefined = undefined;
 
       // If freehand drawn strokes exist, export ALL drawn strokes together
       if (drawShapeIds.length > 0) {
@@ -203,9 +244,9 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           const svgResult = await editor.getSvgElement(drawShapeIds);
 
           if (svgResult?.svg) {
-            const svgString = new XMLSerializer().serializeToString(svgResult.svg);
+            strokeSvgContent = new XMLSerializer().serializeToString(svgResult.svg);
             const svgBase64 =
-              'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgString)));
+              'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(strokeSvgContent)));
 
             const res = await fetch('/api/recognize-latex', {
               method: 'POST',
@@ -356,8 +397,16 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         }
       }
 
-      if (evalResult.thoughtfulResponse && evalResult.thoughtfulResponse.trim().length > 0) {
-        // Place on-canvas Thoughtful Mentor Answer/Hint Card precisely at clusterBbox
+      // Quiet Learning Mode Logic:
+      // In quiet mode (default), AI NEVER pops up an invasive card on canvas when calculations are correct!
+      // It only intervenes when there is an error, an explicit question mark (?), or if active mode is enabled.
+      const shouldShowCard =
+        evalResult.hasError ||
+        evalResult.isQuestion ||
+        rawFormula.trim().endsWith('?') ||
+        interventionMode === 'active';
+
+      if (shouldShowCard && evalResult.thoughtfulResponse && evalResult.thoughtfulResponse.trim().length > 0) {
         setHudStatus(evalResult.hasError ? 'hint' : 'idle');
         setCurrentHint(evalResult.shortHint);
 
@@ -366,6 +415,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           x: clusterBbox.x,
           y: clusterBbox.y,
           bbox: clusterBbox,
+          strokeSvg: strokeSvgContent,
           formula: displayFormula,
           type: evalResult.isQuestion ? 'answer' : evalResult.hasError ? 'hint' : 'answer',
           isQuestion: evalResult.isQuestion,
@@ -382,6 +432,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         setHudStatus('hint');
         setCurrentHint(evalResult.shortHint);
       } else {
+        // Peaceful mode: Krok jest poprawny!
         setHudStatus('ok');
         setCurrentHint(undefined);
         setMarkers([]);
@@ -393,7 +444,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         isEvaluatingRef.current = false;
       }, 400);
     }
-  }, [isLiveActive, cachedMemories, projectId, title, taskGoal, onSetTaskGoal, supabase.auth, onRecentStepsChange]);
+  }, [isLiveActive, cachedMemories, projectId, title, taskGoal, onSetTaskGoal, supabase.auth, onRecentStepsChange, interventionMode]);
 
   // Debounced trigger with Smart Immediate Triggering
   const {
@@ -481,13 +532,15 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           onMount={handleMount}
         />
 
-        {/* Live HUD as a Dynamic Island at top-center of the canvas */}
+        {/* Live HUD as a Dynamic Island at top-center of the canvas with Mode Switcher */}
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20">
           <LiveHUD
             status={hudStatus}
             hintText={currentHint}
             recognizedLatex={recognizedLatex}
             isLiveActive={isLiveActive}
+            interventionMode={interventionMode}
+            onToggleInterventionMode={handleToggleInterventionMode}
             onOpenChat={() => {
               if (onOpenChatWithContext) {
                 onOpenChatWithContext({ hint: currentHint, lastLatex: recognizedLatex });

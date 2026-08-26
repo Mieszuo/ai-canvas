@@ -39,6 +39,7 @@ export interface CanvasMarker {
   thoughtfulResponse?: string;
   relevantFormula?: string;
   socraticClue?: string;
+  strokeSvg?: string;
   isQuestion?: boolean;
   stepId?: string;
   createdAt: number;
