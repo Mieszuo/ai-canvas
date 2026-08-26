@@ -375,66 +375,103 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
 
       {/* 2. Messages List */}
       <div className="flex-1 p-4 overflow-y-auto space-y-4">
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`flex items-start gap-2.5 w-full ${
-              msg.role === 'user' ? 'justify-end' : 'justify-start'
-            }`}
-          >
-            {msg.role === 'assistant' && (
-              <div className="w-6 h-6 rounded-full bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                <Bot className="w-3.5 h-3.5" />
-              </div>
-            )}
+        {messages.map((msg, idx) => {
+          const isLatestAssistant =
+            msg.role === 'assistant' && idx === messages.length - 1 && !isLoading;
+          const isBoardEvent = msg.content?.includes('📐 **Zapisano na tablicy:**');
 
+          return (
             <div
-              className={`max-w-[85%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed space-y-2 shadow-2xs ${
-                msg.role === 'user'
-                  ? 'bg-blue-600 text-white rounded-tr-xs ml-auto'
-                  : 'bg-slate-100/90 text-slate-800 rounded-tl-xs border border-slate-200/80'
+              key={msg.id}
+              className={`flex items-start gap-2.5 w-full animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out ${
+                msg.role === 'user' ? 'justify-end' : 'justify-start'
               }`}
             >
-              {/* Attached image preview in chat bubble */}
-              {msg.attachedImage && (
-                <div className="rounded-lg overflow-hidden border border-white/20 max-h-56 mb-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={msg.attachedImage}
-                    alt="Załączony plik"
-                    className="w-full h-auto object-contain bg-black/20"
-                  />
+              {msg.role === 'assistant' && (
+                <div className="relative flex items-center justify-center shrink-0 mt-0.5">
+                  {isLatestAssistant && (
+                    <span className="absolute -inset-1 rounded-full bg-blue-500/25 animate-radar-pulse" />
+                  )}
+                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-[10px] shadow-2xs relative z-10">
+                    <Bot className="w-3.5 h-3.5" />
+                  </div>
                 </div>
               )}
 
-              {msg.content ? (
-                <KatexRenderer
-                  content={msg.content}
-                  className={msg.role === 'user' ? 'text-white' : 'text-slate-800'}
-                />
-              ) : (
-                <div className="flex items-center gap-1.5 text-slate-400 py-1">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                  <span className="text-[11px]">Mentor myśli...</span>
-                </div>
-              )}
-              {msg.timestamp && (
-                <span
-                  suppressHydrationWarning
-                  className={`block text-[9px] mt-1 text-right ${
-                    msg.role === 'user' ? 'text-blue-200' : 'text-slate-400'
-                  }`}
-                >
-                  {msg.timestamp}
-                </span>
-              )}
+              <div
+                className={`max-w-[88%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed space-y-2 transition-all duration-300 ${
+                  msg.role === 'user'
+                    ? 'bg-blue-600 text-white rounded-tr-xs ml-auto shadow-2xs'
+                    : isBoardEvent
+                    ? 'bg-gradient-to-br from-blue-50/95 to-indigo-50/80 border-l-4 border-l-blue-600 border border-blue-200/80 text-slate-800 rounded-tl-xs shadow-2xs'
+                    : isLatestAssistant
+                    ? 'bg-white text-slate-800 rounded-tl-xs border border-blue-300/80 shadow-md ring-2 ring-blue-400/20 animate-beam-glow'
+                    : 'bg-slate-100/90 text-slate-800 rounded-tl-xs border border-slate-200/80 shadow-2xs'
+                }`}
+              >
+                {/* Attached image preview in chat bubble */}
+                {msg.attachedImage && (
+                  <div className="rounded-lg overflow-hidden border border-white/20 max-h-56 mb-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={msg.attachedImage}
+                      alt="Załączony plik"
+                      className="w-full h-auto object-contain bg-black/20"
+                    />
+                  </div>
+                )}
+
+                {msg.content ? (
+                  <KatexRenderer
+                    content={msg.content}
+                    className={msg.role === 'user' ? 'text-white' : 'text-slate-800'}
+                  />
+                ) : (
+                  <div className="flex items-center gap-1.5 text-slate-400 py-1">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                    <span className="text-[11px]">Mentor myśli...</span>
+                  </div>
+                )}
+                {msg.timestamp && (
+                  <span
+                    suppressHydrationWarning
+                    className={`block text-[9px] mt-1 text-right ${
+                      msg.role === 'user' ? 'text-blue-200' : 'text-slate-400'
+                    }`}
+                  >
+                    {msg.timestamp}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
-        {isLoading && messages[messages.length - 1]?.content && (
-          <div className="flex gap-2.5 items-center text-xs text-slate-400">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-            <span className="text-[11px]">Mentor pisze...</span>
+          );
+        })}
+
+        {/* Beam-Inspired Thinking State Capsule */}
+        {isLoading && (
+          <div className="flex items-start gap-2.5 w-full animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <div className="relative flex items-center justify-center shrink-0 mt-1">
+              <span className="absolute -inset-1.5 rounded-full bg-blue-500/30 animate-ping opacity-75" />
+              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md relative z-10">
+                <Bot className="w-3.5 h-3.5" />
+              </div>
+            </div>
+
+            <div className="px-3.5 py-2.5 rounded-xl rounded-tl-xs bg-gradient-to-r from-blue-500/10 via-indigo-500/15 to-purple-500/10 border border-blue-400/30 text-xs shadow-sm space-y-1.5 animate-beam-glow">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce [animation-delay:-0.3s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-bounce [animation-delay:-0.15s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-600 animate-bounce" />
+                </div>
+                <span className="font-semibold text-[11px] bg-clip-text text-transparent bg-gradient-to-r from-blue-700 via-indigo-700 to-purple-700 animate-beam-shimmer">
+                  Mentor AI analizuje Twoje obliczenia...
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Weryfikacja równoważności algebraicznej i kontekstu zadania
+              </p>
+            </div>
           </div>
         )}
         <div ref={messagesEndRef} />
