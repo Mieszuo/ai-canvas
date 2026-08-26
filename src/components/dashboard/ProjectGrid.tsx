@@ -4,6 +4,8 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Folder, Clock, Trash2, Edit2, Check, X, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 
+import { BoardCardSkeleton } from '../ui/Skeleton';
+
 export interface ProjectItem {
   id: string;
   title: string;
@@ -135,15 +137,8 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
 
       {!isMounted ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="bg-white rounded-xl border border-slate-200/60 p-3.5 space-y-3 animate-pulse"
-            >
-              <div className="w-full h-28 rounded-lg bg-slate-100" />
-              <div className="h-3 bg-slate-100 rounded w-3/4" />
-              <div className="h-2 bg-slate-100 rounded w-1/2" />
-            </div>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <BoardCardSkeleton key={i} />
           ))}
         </div>
       ) : filteredProjects.length === 0 ? (

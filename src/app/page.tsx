@@ -251,8 +251,9 @@ export default function LandingPage() {
                     <KatexRenderer content={`$${tmpl.sampleFormula}$`} />
                   </span>
                   <Link
-                    href={`/canvas/canvas-${Date.now()}?template=${tmpl.id}`}
-                    className="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg transition"
+                    href={`/dashboard?template=${tmpl.id}`}
+                    className="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg transition hover:scale-105 active:scale-95 cursor-pointer"
+                    title="Otwórz szablon"
                   >
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
