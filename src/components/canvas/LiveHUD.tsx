@@ -97,20 +97,18 @@ export const LiveHUD: React.FC<LiveHUDProps> = ({
           ) : status === 'thinking' ? (
             <span className="text-purple-900 font-bold">AI: Konsultuję z mentorem...</span>
           ) : status === 'ok' ? (
-            <div className="flex items-center gap-1.5 text-emerald-900">
+            <div className="flex items-center gap-1.5 text-emerald-900 whitespace-nowrap">
               <span className="font-bold">Krok poprawny:</span>
               {recognizedLatex ? (
-                <span className="font-mono text-slate-800">
-                  <KatexRenderer content={`$${recognizedLatex}$`} />
-                </span>
+                <KatexRenderer content={`$${recognizedLatex}$`} asInline className="font-mono text-slate-800" />
               ) : null}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-slate-700">
+            <div className="flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
               <span>AI czuwa nad tablicą</span>
               {recognizedLatex ? (
-                <span className="text-blue-700 text-[11px] font-mono">
-                  (<KatexRenderer content={`$${recognizedLatex}$`} />)
+                <span className="text-blue-700 text-[11px] font-mono inline-flex items-center">
+                  <KatexRenderer content={`(${recognizedLatex})`} asInline />
                 </span>
               ) : null}
             </div>

@@ -6,9 +6,14 @@ import katex from 'katex';
 export interface KatexRendererProps {
   content: string;
   className?: string;
+  asInline?: boolean;
 }
 
-export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className = '' }) => {
+export const KatexRenderer: React.FC<KatexRendererProps> = ({
+  content,
+  className = '',
+  asInline = false,
+}) => {
   if (!content) return null;
 
   // Pre-process content: normalize LaTeX delimiters
@@ -36,7 +41,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
           return (
             <span
               key={key}
-              className="inline font-medium select-text"
+              className="inline-block font-medium select-text whitespace-nowrap"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           );
@@ -53,7 +58,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
           return (
             <span
               key={key}
-              className="inline font-medium select-text"
+              className="inline-block font-medium select-text whitespace-nowrap"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           );
@@ -70,12 +75,6 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
     const lines = inputText.split('\n');
 
     return lines.map((line, lineIdx) => {
-      // Matches tokens in proper hierarchical order:
-      // 1. Display math: $$...$$
-      // 2. Bold text: **...** (can contain math inside)
-      // 3. Inline code: `...`
-      // 4. Inline math: $...$
-      // 5. Italic text: *...* (can contain math inside)
       const masterRegex = /(\$\$[\s\S]+?\$\$|\*\*[\s\S]+?\*\*|`[^`]+?`|\$[^$\n]+?\$|\*[^*\n]+?\*)/g;
       const parts = line.split(masterRegex);
 
@@ -140,7 +139,7 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
             return (
               <span
                 key={key}
-                className="inline font-medium select-text"
+                className="inline-block font-medium select-text whitespace-nowrap"
                 dangerouslySetInnerHTML={{ __html: html }}
               />
             );
@@ -161,6 +160,14 @@ export const KatexRenderer: React.FC<KatexRendererProps> = ({ content, className
       );
     });
   };
+
+  if (asInline) {
+    return (
+      <span className={`inline-flex items-center text-xs whitespace-nowrap ${className}`}>
+        {renderTokens(normalized)}
+      </span>
+    );
+  }
 
   return (
     <div className={`text-xs leading-relaxed space-y-1 ${className}`}>
