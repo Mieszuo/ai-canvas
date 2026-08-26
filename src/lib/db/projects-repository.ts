@@ -145,6 +145,17 @@ export class ProjectsRepository {
     return true;
   }
 
+  async updateCategory(id: string, newCategory: string): Promise<boolean> {
+    const existing = await this.getProject(id);
+    if (!existing) return false;
+
+    await this.saveProject({
+      ...existing,
+      category: newCategory,
+    });
+    return true;
+  }
+
   async deleteProject(id: string): Promise<boolean> {
     this.deleteLocalProject(id);
 

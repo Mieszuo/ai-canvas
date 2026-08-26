@@ -274,6 +274,10 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         if (data.suggestedGoal && onSetTaskGoal && !taskGoal) {
           onSetTaskGoal(data.suggestedGoal);
         }
+
+        if (data.detectedCategory && data.detectedCategory !== 'Ogólne') {
+          projectsRepoRef.current.updateCategory(projectId, data.detectedCategory);
+        }
       } catch {
         evalResult = {
           hasError: false,

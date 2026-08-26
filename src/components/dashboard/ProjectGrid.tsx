@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { Folder, Clock, Trash2, Edit2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Folder, Clock, Trash2, Edit2, Check, X, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 
 export interface ProjectItem {
   id: string;
@@ -22,6 +22,31 @@ export interface ProjectGridProps {
 
 const PAGE_SIZE = 12;
 
+const getCategoryColor = (cat: string) => {
+  switch (cat) {
+    case 'Algebra':
+      return 'bg-blue-50 text-blue-700 border-blue-200';
+    case 'Analiza':
+    case 'Analiza matematyczna':
+      return 'bg-purple-50 text-purple-700 border-purple-200';
+    case 'Geometria':
+    case 'Trygonometria':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'Fizyka':
+      return 'bg-amber-50 text-amber-700 border-amber-200';
+    case 'Chemia':
+      return 'bg-cyan-50 text-cyan-700 border-cyan-200';
+    case 'Informatyka':
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+    case 'Arytmetyka':
+      return 'bg-teal-50 text-teal-700 border-teal-200';
+    case 'Statystyka':
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+  }
+};
+
 export const ProjectGrid: React.FC<ProjectGridProps> = ({
   projects,
   isMounted = true,
@@ -31,11 +56,27 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('Wszystkie');
   const [currentPage, setCurrentPage] = useState(1);
 
-  const totalPages = Math.ceil(projects.length / PAGE_SIZE) || 1;
+  // Compute unique categories
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    projects.forEach((p) => {
+      if (p.category) set.add(p.category);
+    });
+    return ['Wszystkie', ...Array.from(set)];
+  }, [projects]);
+
+  // Filter projects by category
+  const filteredProjects = useMemo(() => {
+    if (selectedCategory === 'Wszystkie') return projects;
+    return projects.filter((p) => p.category === selectedCategory);
+  }, [projects, selectedCategory]);
+
+  const totalPages = Math.ceil(filteredProjects.length / PAGE_SIZE) || 1;
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedProjects = projects.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paginatedProjects = filteredProjects.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const handleStartRename = (proj: ProjectItem) => {
     setEditingId(proj.id);
@@ -51,14 +92,45 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
 
   return (
     <section className="space-y-4 pt-4">
-      <div className="flex items-center justify-between">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Folder className="w-4 h-4 text-blue-600" />
           <h2 className="text-sm font-bold text-slate-800">Twoje tablice robocze</h2>
+          <span className="text-xs text-slate-400 font-semibold ml-1" suppressHydrationWarning>
+            {isMounted ? `(${filteredProjects.length})` : ''}
+          </span>
         </div>
-        <span className="text-xs text-slate-400 font-semibold" suppressHydrationWarning>
-          {isMounted ? `Łącznie: ${projects.length}` : ''}
-        </span>
+
+        {/* Dynamic Category Filter Chips */}
+        {categories.length > 2 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+            <Filter className="w-3 h-3 text-slate-400 shrink-0 mr-1" />
+            {categories.map((cat) => {
+              const count = cat === 'Wszystkie' ? projects.length : projects.filter((p) => p.category === cat).length;
+              const isActive = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setCurrentPage(1);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1 ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{cat}</span>
+                  <span className={`text-[10px] ${isActive ? 'text-blue-200' : 'text-slate-400'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {!isMounted ? (
@@ -74,12 +146,14 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
             </div>
           ))}
         </div>
-      ) : projects.length === 0 ? (
+      ) : filteredProjects.length === 0 ? (
         <div className="p-10 text-center bg-white rounded-xl border border-dashed border-slate-200 shadow-2xs">
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
             <Folder className="w-5 h-5" />
           </div>
-          <h3 className="text-xs font-bold text-slate-800 mb-1">Brak zapisanych tablic</h3>
+          <h3 className="text-xs font-bold text-slate-800 mb-1">
+            {selectedCategory === 'Wszystkie' ? 'Brak zapisanych tablic' : `Brak tablic w kategorii: ${selectedCategory}`}
+          </h3>
           <p className="text-xs text-slate-500 mb-4 max-w-sm mx-auto">
             Stwórz swoją pierwszą tablicę lub wybierz gotowy szablon edukacyjny z góry.
           </p>
@@ -173,10 +247,14 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                   </div>
                 </Link>
 
-                {/* Card Footer */}
+                {/* Card Footer with AI Category Badge */}
                 <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                    {proj.category}
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded border ${getCategoryColor(
+                      proj.category
+                    )}`}
+                  >
+                    {proj.category || 'Ogólne'}
                   </span>
                   <button
                     onClick={(e) => {
@@ -198,7 +276,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
 
           {/* Pagination Controls for User Boards */}
           {totalPages > 1 && (
-            <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between">
+            <div className="pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
               <span className="text-xs text-slate-500">
                 Strona <strong className="text-slate-800">{safePage}</strong> z{' '}
                 <strong className="text-slate-800">{totalPages}</strong> (12 tablic na stronę)
