@@ -242,6 +242,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         shortHint?: string;
         suggestedGoal?: string;
         thoughtfulResponse?: string;
+        relevantFormula?: string;
+        socraticClue?: string;
         confidence: number;
       };
 
@@ -264,6 +266,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           suggestedGoal: data.suggestedGoal,
           shortHint: data.shortHint || (data.isValid ? 'Krok poprawny' : 'Wskazówka'),
           thoughtfulResponse: data.thoughtfulResponse || '',
+          relevantFormula: data.relevantFormula || '',
+          socraticClue: data.socraticClue || '',
           confidence: data.confidence || 0.9,
         };
 
@@ -276,6 +280,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           isQuestion: false,
           shortHint: 'Zarejestrowano krok',
           thoughtfulResponse: '',
+          relevantFormula: '',
+          socraticClue: '',
           confidence: 0.85,
         };
       }
@@ -299,6 +305,37 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         onRecentStepsChange(updatedSteps);
       }
 
+      // Synchronize milestone step into Unified Chat History
+      if (typeof window !== 'undefined' && projectId) {
+        try {
+          const key = `ai_canvas_chat_history_${projectId}`;
+          const raw = localStorage.getItem(key);
+          const history = raw ? JSON.parse(raw) : [];
+          const summary =
+            evalResult.thoughtfulResponse ||
+            evalResult.shortHint ||
+            (evalResult.hasError ? 'Wykryto błąd w obliczeniach' : 'Krok poprawny');
+
+          const boardEntry = {
+            id: `board-step-${Date.now()}`,
+            role: 'assistant',
+            content: `📐 **Zapisano na tablicy:** $${rawFormula}$\n\n${summary}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          };
+
+          const lastMsg = history[history.length - 1];
+          if (!lastMsg || !lastMsg.content.includes(rawFormula)) {
+            const updatedHistory = [...history, boardEntry];
+            localStorage.setItem(key, JSON.stringify(updatedHistory));
+            window.dispatchEvent(
+              new CustomEvent('ai_canvas_board_step', { detail: { projectId, step: boardEntry } })
+            );
+          }
+        } catch {
+          // Ignored
+        }
+      }
+
       if (evalResult.thoughtfulResponse && evalResult.thoughtfulResponse.trim().length > 0) {
         // Place on-canvas Thoughtful Mentor Answer/Hint Card precisely at clusterBbox
         setHudStatus(evalResult.hasError ? 'hint' : 'idle');
@@ -316,6 +353,8 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           errorTitle: evalResult.isQuestion ? 'Odpowiedź Mentora AI' : 'Wskazówka do zadania',
           tooltipText: evalResult.shortHint || 'Wskazówka Mentora',
           thoughtfulResponse: evalResult.thoughtfulResponse,
+          relevantFormula: evalResult.relevantFormula,
+          socraticClue: evalResult.socraticClue,
           createdAt: Date.now(),
         };
         setMarkers([newMarker]);
@@ -336,24 +375,57 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
     }
   }, [isLiveActive, cachedMemories, projectId, title, taskGoal, onSetTaskGoal, supabase.auth, onRecentStepsChange]);
 
-  // Debounced trigger for canvas changes (1400ms)
-  const { trigger: debouncedTrigger } = useStrokeDebounce(handleCanvasActivity, 1400);
+  // Debounced trigger with Smart Immediate Triggering
+  const {
+    trigger: debouncedTrigger,
+    triggerImmediate: debouncedTriggerImmediate,
+    triggerNow: debouncedTriggerNow,
+  } = useStrokeDebounce(handleCanvasActivity, 1400);
 
   const handleMount = useCallback(
     (editor: Editor) => {
       editorRef.current = editor;
       setEditorInstance(editor);
 
-      // Subscribe to user shape changes only
+      // Subscribe to user shape changes with smart intent detection
       editor.store.listen((entry) => {
         if (entry.source === 'user' && !isEvaluatingRef.current) {
           setHudStatus('typing');
-          debouncedTrigger();
+
+          // Check if latest text shape ends with '=' or '?' for instant 350ms trigger
+          const allShapes = editor.getCurrentPageShapes();
+          const latest = allShapes[allShapes.length - 1];
+          const text = latest?.type === 'text' ? (latest.props as any)?.text || '' : '';
+
+          if (text.trim().endsWith('=') || text.trim().endsWith('?')) {
+            debouncedTriggerImmediate(350);
+          } else {
+            debouncedTrigger();
+          }
         }
       });
     },
-    [debouncedTrigger]
+    [debouncedTrigger, debouncedTriggerImmediate]
   );
+
+  // Keyboard shortcut (Space) for on-demand instant verification
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        e.code === 'Space' &&
+        target.tagName !== 'INPUT' &&
+        target.tagName !== 'TEXTAREA' &&
+        !target.isContentEditable
+      ) {
+        e.preventDefault();
+        debouncedTriggerNow();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [debouncedTriggerNow]);
 
   const handleDismissMarker = (id: string) => {
     setMarkers((prev) => prev.filter((m) => m.id !== id));
@@ -404,7 +476,7 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
           />
         </div>
 
-        {/* On-canvas Marker Badges with Glowing Bounding Box & Rich Speech Callouts */}
+        {/* On-canvas Marker Badges with Glowing Bounding Box & Rich Socratic Speech Callouts */}
         <CanvasBadgeOverlay
           markers={markers}
           editor={editorInstance}

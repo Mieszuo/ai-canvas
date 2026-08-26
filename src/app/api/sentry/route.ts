@@ -20,18 +20,22 @@ ZASADY:
    - "suggestedGoal": Wyodrębniony temat zadania (np. "Potęgi i pierwiastki")
    - "thoughtfulResponse": Życzliwa odpowiedź proponująca konkretne, ciekawe zadanie na ten temat lub zachęcająca do zapisania danych zadania na tablicy.
    - "shortHint": "Zaproponowano zadanie"
+   - "relevantFormula": ""
+   - "socraticClue": "Napisz wzór lub dane do zadania"
 
-2. Jeśli uczeń ZADAJE PYTANIE (np. "Ile to...", "Jak obliczyć...", "Co oznacza..."):
+2. Jeśli uczeń ZADAJE PYTANIE LUB ZAPISUJE DZIAŁANIE (np. "27 + 8 =", "Ile to...", "Jak obliczyć..."):
    - "isQuestion": true
    - "isValid": true
    - "confidence": 0.95
-   - "thoughtfulResponse": Zrozumiałe, 2-3 zdaniowe wyjaśnienie krok po kroku z formułami KaTeX ($...$).
+   - "thoughtfulResponse": Zrozumiałe wyjaśnienie z formułami KaTeX ($...$).
    - "shortHint": "Odpowiedź na tablicy"
+   - "relevantFormula": Wzór lub rozbicie (np. "$27 + 8 = (27 + 3) + 5 = 35$")
+   - "socraticClue": Mała podpowiedź naprowadzająca (np. "Dodaj najpierw 3, aby dobić do 30")
 
 3. Jeśli uczeń ROZWIĄZUJE ZADANIE (wykonuje krok obliczeń):
    - Porównaj krok z celem zadania i poprzednim zapisem.
-   - Jeśli jest błąd: "isValid": false, "errorType": "sign_error" | "calculation_error" | "logic_error", "thoughtfulResponse": "Wyjaśnienie dlaczego ten krok jest błędny i naprowadzające pytanie sokratejskie.", "shortHint": "Wykryto potknięcie"
-   - Jeśli jest poprawnie: "isValid": true, "thoughtfulResponse": "", "shortHint": "Krok poprawny"
+   - Jeśli jest błąd: "isValid": false, "errorType": "sign_error" | "calculation_error" | "logic_error", "thoughtfulResponse": "Wyjaśnienie błędu i pytanie sokratejskie.", "shortHint": "Wykryto potknięcie", "relevantFormula": "Właściwy wzór np. $(a+b)^2=a^2+2ab+b^2$", "socraticClue": "Wskazówka naprowadzająca"
+   - Jeśli jest poprawnie: "isValid": true, "thoughtfulResponse": "", "shortHint": "Krok poprawny", "relevantFormula": "", "socraticClue": ""
 
 Zwróć odpowiedź TYLKO w formacie JSON:
 {
@@ -41,7 +45,9 @@ Zwróć odpowiedź TYLKO w formacie JSON:
   "suggestedGoal": string,
   "errorType": "question" | "topic_setup" | "calculation_error" | "sign_error" | "none",
   "shortHint": string,
-  "thoughtfulResponse": string
+  "thoughtfulResponse": string,
+  "relevantFormula": string,
+  "socraticClue": string
 }
 `;
 
@@ -70,6 +76,8 @@ Treść odczytana z tablicy: "${currentStep}"
         errorType: 'none',
         shortHint: '',
         thoughtfulResponse: '',
+        relevantFormula: '',
+        socraticClue: '',
       });
     }
   } catch (error: any) {
@@ -82,6 +90,8 @@ Treść odczytana z tablicy: "${currentStep}"
         errorType: 'none',
         shortHint: '',
         thoughtfulResponse: '',
+        relevantFormula: '',
+        socraticClue: '',
         error: error?.message,
       },
       { status: 200 }

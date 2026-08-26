@@ -14,6 +14,20 @@ export function createDebounceHandler<T extends (...args: unknown[]) => void>(
     }, delayMs);
   };
 
+  debounced.triggerWithDelay = (customDelayMs: number, ...args: Parameters<T>) => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      callback(...args);
+      timer = null;
+    }, customDelayMs);
+  };
+
+  debounced.flush = (...args: Parameters<T>) => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    callback(...args);
+  };
+
   debounced.cancel = () => {
     if (timer) {
       clearTimeout(timer);
@@ -49,5 +63,18 @@ export function useStrokeDebounce<T extends (...args: unknown[]) => void>(
     debouncedRef.current?.(...args);
   }, []);
 
-  return { trigger, cancel: () => debouncedRef.current?.cancel() };
+  const triggerImmediate = useCallback((customDelayMs: number = 350, ...args: Parameters<T>) => {
+    debouncedRef.current?.triggerWithDelay(customDelayMs, ...args);
+  }, []);
+
+  const triggerNow = useCallback((...args: Parameters<T>) => {
+    debouncedRef.current?.flush(...args);
+  }, []);
+
+  return {
+    trigger,
+    triggerImmediate,
+    triggerNow,
+    cancel: () => debouncedRef.current?.cancel(),
+  };
 }

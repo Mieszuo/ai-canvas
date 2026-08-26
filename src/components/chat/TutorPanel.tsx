@@ -98,6 +98,22 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     }
   }, [messages, projectId]);
 
+  // Listen for real-time board milestone steps from the canvas
+  useEffect(() => {
+    const handleBoardStep = (event: Event) => {
+      const customEvent = event as CustomEvent<{ projectId: string; step: ChatMessage }>;
+      if (customEvent.detail && customEvent.detail.projectId === projectId && customEvent.detail.step) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === customEvent.detail.step.id)) return prev;
+          return [...prev, customEvent.detail.step];
+        });
+      }
+    };
+
+    window.addEventListener('ai_canvas_board_step', handleBoardStep);
+    return () => window.removeEventListener('ai_canvas_board_step', handleBoardStep);
+  }, [projectId]);
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const savedTier = localStorage.getItem('ai_canvas_selected_tier') as ModelTier;

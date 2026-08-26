@@ -37,6 +37,8 @@ export interface CanvasMarker {
   errorTitle?: string;
   tooltipText: string;
   thoughtfulResponse?: string;
+  relevantFormula?: string;
+  socraticClue?: string;
   isQuestion?: boolean;
   stepId?: string;
   createdAt: number;
