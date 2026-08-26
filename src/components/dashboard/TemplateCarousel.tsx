@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { ArrowRight, Sparkles, BookOpen, GraduationCap } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, BookOpen, GraduationCap, ChevronLeft, ChevronRight } from 'lucide-react';
 import { KatexRenderer } from '../chat/KatexRenderer';
 import { MATH_TEMPLATES, MathTemplate } from '../../lib/templates/math-templates';
 
@@ -11,13 +11,32 @@ export interface TemplateCarouselProps {
   onSelectTemplate: (template: MathTemplate) => void;
 }
 
+const ITEMS_PER_PAGE = 4;
+
 export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({
   templates = MATH_TEMPLATES,
   userEducationLevelLabel,
   onSelectTemplate,
 }) => {
+  const [currentPage, setCurrentPage] = useState(0);
+
+  const totalPages = Math.ceil(templates.length / ITEMS_PER_PAGE);
+  const visibleTemplates = templates.slice(
+    currentPage * ITEMS_PER_PAGE,
+    (currentPage + 1) * ITEMS_PER_PAGE
+  );
+
+  const handlePrev = () => {
+    setCurrentPage((prev) => (prev > 0 ? prev - 1 : totalPages - 1));
+  };
+
+  const handleNext = () => {
+    setCurrentPage((prev) => (prev < totalPages - 1 ? prev + 1 : 0));
+  };
+
   return (
     <section className="space-y-3">
+      {/* Header with Title and Rotation Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-blue-600" />
@@ -29,15 +48,52 @@ export const TemplateCarousel: React.FC<TemplateCarouselProps> = ({
             </span>
           )}
         </div>
-        <span className="text-xs text-slate-400">Wybierz zadanie, aby rozpocząć naukę</span>
+
+        {/* Carousel Navigation Arrows & Page Dots */}
+        <div className="flex items-center gap-2">
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1 mr-1">
+              {Array.from({ length: totalPages }).map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setCurrentPage(idx)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    currentPage === idx ? 'w-4 bg-blue-600' : 'w-1.5 bg-slate-200 hover:bg-slate-300'
+                  }`}
+                  title={`Strona ${idx + 1}`}
+                />
+              ))}
+            </div>
+          )}
+
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={handlePrev}
+                className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-2xs"
+                title="Poprzednie szablony"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={handleNext}
+                className="p-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-2xs"
+                title="Kolejne szablony"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {templates.map((tmpl) => (
+      {/* Grid displaying exactly max 4 templates at once */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {visibleTemplates.map((tmpl) => (
           <div
             key={tmpl.id}
             onClick={() => onSelectTemplate(tmpl)}
-            className="group p-4 bg-white rounded-xl border border-slate-200/80 hover:border-blue-400 hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between shadow-2xs"
+            className="group p-4 bg-white rounded-xl border border-slate-200/80 hover:border-blue-400 hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between shadow-2xs animate-in fade-in duration-200"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">

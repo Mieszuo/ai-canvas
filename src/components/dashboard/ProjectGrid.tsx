@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Folder, Clock, Trash2, Edit2, Check, X } from 'lucide-react';
+import { Folder, Clock, Trash2, Edit2, Check, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface ProjectItem {
   id: string;
@@ -20,6 +20,8 @@ export interface ProjectGridProps {
   onNewProject: () => void;
 }
 
+const PAGE_SIZE = 8;
+
 export const ProjectGrid: React.FC<ProjectGridProps> = ({
   projects,
   isMounted = true,
@@ -29,6 +31,11 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.ceil(projects.length / PAGE_SIZE) || 1;
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProjects = projects.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const handleStartRename = (proj: ProjectItem) => {
     setEditingId(proj.id);
@@ -43,7 +50,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
   };
 
   return (
-    <section className="space-y-3 pt-4">
+    <section className="space-y-4 pt-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Folder className="w-4 h-4 text-blue-600" />
@@ -74,7 +81,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           </div>
           <h3 className="text-xs font-bold text-slate-800 mb-1">Brak zapisanych tablic</h3>
           <p className="text-xs text-slate-500 mb-4 max-w-sm mx-auto">
-            Stwórz swoją pierwszą tablicę z inteligentnym asystentem AI, aby rozpocząć naukę.
+            Stwórz swoją pierwszą tablicę lub wybierz gotowy szablon edukacyjny z góry.
           </p>
           <button
             onClick={onNewProject}
@@ -84,109 +91,160 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {projects.map((proj) => (
-            <div
-              key={proj.id}
-              className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between p-3.5 shadow-2xs"
-            >
-              <Link href={`/canvas/${proj.id}`} className="block flex-1">
-                {/* Visual Thumbnail Preview Container */}
-                <div className="w-full h-28 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden mb-3 group-hover:border-blue-200 transition-colors relative">
-                  {proj.thumbnailUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={proj.thumbnailUrl}
-                      alt={proj.title}
-                      className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform"
-                    />
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            {paginatedProjects.map((proj) => (
+              <div
+                key={proj.id}
+                className="group relative bg-white rounded-xl border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between p-3.5 shadow-2xs"
+              >
+                <Link href={`/canvas/${proj.id}`} className="block flex-1">
+                  {/* Visual Thumbnail Preview Container */}
+                  <div className="w-full h-28 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden mb-3 group-hover:border-blue-200 transition-colors relative">
+                    {proj.thumbnailUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={proj.thumbnailUrl}
+                        alt={proj.title}
+                        className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform"
+                      />
+                    ) : (
+                      <div className="text-slate-300 group-hover:text-blue-500 group-hover:scale-110 transition flex flex-col items-center gap-1">
+                        <Folder className="w-8 h-8" />
+                        <span className="text-[10px] text-slate-400 font-medium">Otwórz tablicę</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Title and date */}
+                  {editingId === proj.id ? (
+                    <div
+                      className="flex items-center gap-1 mb-1.5"
+                      onClick={(e) => e.preventDefault()}
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSaveRename(proj.id);
+                          if (e.key === 'Escape') setEditingId(null);
+                        }}
+                        className="text-xs font-bold px-2 py-0.5 border border-blue-400 rounded-md focus:outline-none w-full"
+                      />
+                      <button
+                        onClick={() => handleSaveRename(proj.id)}
+                        className="p-1 text-white bg-blue-600 hover:bg-blue-700 rounded-md"
+                        title="Zapisz"
+                      >
+                        <Check className="w-3 h-3" />
+                      </button>
+                      <button
+                        onClick={() => setEditingId(null)}
+                        className="p-1 text-slate-400 hover:text-slate-700 rounded-md"
+                        title="Anuluj"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
                   ) : (
-                    <div className="text-slate-300 group-hover:text-blue-500 group-hover:scale-110 transition flex flex-col items-center gap-1">
-                      <Folder className="w-8 h-8" />
-                      <span className="text-[10px] text-slate-400 font-medium">Otwórz tablicę</span>
+                    <div className="flex items-start justify-between gap-1 mb-1">
+                      <h3 className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition truncate flex-1">
+                        {proj.title}
+                      </h3>
+                      <button
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleStartRename(proj);
+                        }}
+                        className="p-1 text-slate-300 hover:text-slate-600 hover:bg-slate-100 rounded-md transition opacity-0 group-hover:opacity-100"
+                        title="Zmień nazwę"
+                      >
+                        <Edit2 className="w-3 h-3" />
+                      </button>
                     </div>
                   )}
-                </div>
 
-                {/* Title and date */}
-                {editingId === proj.id ? (
-                  <div
-                    className="flex items-center gap-1 mb-1.5"
-                    onClick={(e) => e.preventDefault()}
+                  <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                    <Clock className="w-3 h-3" />
+                    <span>{proj.updatedAt}</span>
+                  </div>
+                </Link>
+
+                {/* Card Footer */}
+                <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                    {proj.category}
+                  </span>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (confirm(`Czy na pewno chcesz usunąć tablicę "${proj.title}"?`)) {
+                        onDeleteProject(proj.id);
+                      }
+                    }}
+                    className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
+                    title="Usuń tablicę"
                   >
-                    <input
-                      type="text"
-                      autoFocus
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveRename(proj.id);
-                        if (e.key === 'Escape') setEditingId(null);
-                      }}
-                      className="text-xs font-bold px-2 py-0.5 border border-blue-400 rounded-md focus:outline-none w-full"
-                    />
-                    <button
-                      onClick={() => handleSaveRename(proj.id)}
-                      className="p-1 text-white bg-blue-600 hover:bg-blue-700 rounded-md"
-                      title="Zapisz"
-                    >
-                      <Check className="w-3 h-3" />
-                    </button>
-                    <button
-                      onClick={() => setEditingId(null)}
-                      className="p-1 text-slate-400 hover:text-slate-700 rounded-md"
-                      title="Anuluj"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-start justify-between gap-1 mb-1">
-                    <h3 className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition truncate flex-1">
-                      {proj.title}
-                    </h3>
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleStartRename(proj);
-                      }}
-                      className="p-1 text-slate-300 hover:text-slate-600 hover:bg-slate-100 rounded-md transition opacity-0 group-hover:opacity-100"
-                      title="Zmień nazwę"
-                    >
-                      <Edit2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                  <Clock className="w-3 h-3" />
-                  <span>{proj.updatedAt}</span>
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-              </Link>
+              </div>
+            ))}
+          </div>
 
-              {/* Card Footer */}
-              <div className="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                  {proj.category}
-                </span>
+          {/* Pagination Controls for User Boards */}
+          {totalPages > 1 && (
+            <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between">
+              <span className="text-xs text-slate-500">
+                Strona <strong className="text-slate-800">{safePage}</strong> z{' '}
+                <strong className="text-slate-800">{totalPages}</strong> (8 tablic na stronę)
+              </span>
+
+              <div className="flex items-center gap-1.5">
                 <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (confirm(`Czy na pewno chcesz usunąć tablicę "${proj.title}"?`)) {
-                      onDeleteProject(proj.id);
-                    }
-                  }}
-                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition cursor-pointer"
-                  title="Usuń tablicę"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage === 1}
+                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Poprzednia</span>
+                </button>
+
+                <div className="flex items-center gap-1 px-1">
+                  {Array.from({ length: totalPages }).map((_, idx) => {
+                    const pageNum = idx + 1;
+                    return (
+                      <button
+                        key={pageNum}
+                        onClick={() => setCurrentPage(pageNum)}
+                        className={`w-7 h-7 rounded-lg text-xs font-bold transition cursor-pointer ${
+                          safePage === pageNum
+                            ? 'bg-blue-600 text-white shadow-2xs'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage === totalPages}
+                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-2xs cursor-pointer"
+                >
+                  <span>Następna</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </section>
   );
