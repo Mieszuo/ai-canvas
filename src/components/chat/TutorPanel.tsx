@@ -349,47 +349,26 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           </button>
         </div>
 
-        {/* Active Task Goal Pill / Setup inside Chat */}
-        <div className="p-2 bg-blue-50/70 border border-blue-200 rounded-xl flex items-center justify-between text-xs">
-          {isEditingGoal ? (
-            <div className="flex items-center gap-1.5 w-full">
-              <input
-                type="text"
-                autoFocus
-                value={goalInput}
-                onChange={(e) => setGoalInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSaveGoal()}
-                placeholder="Podaj treść zadania..."
-                className="flex-1 px-2 py-1 bg-white border border-blue-300 rounded-lg text-xs focus:outline-none"
-              />
-              <button
-                onClick={handleSaveGoal}
-                className="px-2 py-1 bg-blue-600 text-white rounded-lg text-[11px] font-bold"
-              >
-                Zapisz
-              </button>
+        {/* Active Task Goal Pill when goal is set */}
+        {taskGoal && (
+          <div className="px-3 py-1.5 bg-blue-50/80 border border-blue-200/90 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
+            <div className="flex items-center gap-1.5 truncate">
+              <Target className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="truncate text-[11px] font-semibold text-blue-950">
+                Zadanie: {taskGoal}
+              </span>
             </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-1.5 truncate">
-                <Target className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span className="truncate text-[11px] font-semibold text-blue-950">
-                  {taskGoal ? `Zadanie: ${taskGoal}` : 'Nie podano zadania'}
-                </span>
-              </div>
+            {onSetTaskGoal && (
               <button
-                onClick={() => {
-                  setGoalInput(taskGoal || '');
-                  setIsEditingGoal(true);
-                }}
-                className="p-1 text-blue-600 hover:bg-blue-100 rounded-lg transition cursor-pointer"
-                title="Zmień cel zadania"
+                onClick={() => onSetTaskGoal('')}
+                className="p-1 text-slate-400 hover:text-slate-600 hover:bg-blue-100 rounded-md transition cursor-pointer"
+                title="Wyczyść cel zadania"
               >
-                <Edit3 className="w-3 h-3" />
+                <X className="w-3 h-3" />
               </button>
-            </>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 2. Messages List */}
