@@ -322,6 +322,20 @@ export const TldrawCanvas: React.FC<TldrawCanvasProps> = ({
         if (data.detectedCategory && data.detectedCategory !== 'Ogólne') {
           projectsRepoRef.current.updateCategory(projectId, data.detectedCategory);
         }
+
+        // Automatic Smart Board Title Naming from AI detection
+        const isGenericTitle =
+          title === 'Równania i obliczenia' ||
+          title === 'Nowa tablica' ||
+          title.startsWith('Bez tytułu') ||
+          title.startsWith('Tablica') ||
+          title.trim() === '';
+
+        if (data.suggestedTitle && isGenericTitle) {
+          handleRenameTitle(data.suggestedTitle);
+        } else if (data.suggestedGoal && isGenericTitle) {
+          handleRenameTitle(data.suggestedGoal);
+        }
       } catch {
         evalResult = {
           hasError: false,

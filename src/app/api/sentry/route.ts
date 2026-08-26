@@ -51,6 +51,7 @@ ZASADY ANALIZY I KLASYFIKACJI:
 Zwróć odpowiedź TYLKO w formacie JSON:
 {
   "detectedCategory": "Algebra" | "Analiza" | "Geometria" | "Trygonometria" | "Fizyka" | "Chemia" | "Informatyka" | "Arytmetyka" | "Statystyka" | "Ogólne",
+  "suggestedTitle": "Krótka, konkretna 2-4 wyrazowa nazwa tablicy (np. Równania kwadratowe, Kinematyka - rzut ukośny, Dodawanie ułamków)",
   "isQuestion": boolean,
   "isValid": boolean,
   "confidence": number,

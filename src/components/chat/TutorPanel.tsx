@@ -20,6 +20,7 @@ import {
 import { KatexRenderer } from './KatexRenderer';
 import { reconstructReasoningChain } from '../../lib/ai/explain-work';
 import { MODEL_TIERS, type ModelTier } from '../../lib/ai/openrouter-provider';
+import { ProjectsRepository } from '../../lib/db/projects-repository';
 import type { StepContext } from '../../lib/types/education';
 import type { StudentMemory } from '../../lib/types/memory';
 
@@ -227,11 +228,24 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     setAttachedFiles([]);
     setIsLoading(true);
 
-    // If no task goal is set yet and user typed a problem in chat, adopt it as taskGoal
+    // If no task goal is set yet and user typed a problem in chat, adopt it as taskGoal and rename board
     if (!taskGoal && onSetTaskGoal && text.length > 5 && !isExplainAction) {
       const cleaned = text.replace(/^(zadanie:|treść:|zadanie to:|oblicz|rozwiąż)/i, '').trim();
       if (cleaned.length > 3) {
-        onSetTaskGoal(text.length < 65 ? text : text.slice(0, 65) + '...');
+        const goalText = text.length < 65 ? text : text.slice(0, 65) + '...';
+        onSetTaskGoal(goalText);
+        if (projectId) {
+          const repo = new ProjectsRepository();
+          repo.getProject(projectId).then((p) => {
+            if (p && (p.title === 'Równania i obliczenia' || p.title === 'Nowa tablica' || p.title.startsWith('Bez tytułu'))) {
+              const newTitle = cleaned.slice(0, 35).trim();
+              repo.saveProject({
+                ...p,
+                title: newTitle,
+              });
+            }
+          });
+        }
       }
     }
 
