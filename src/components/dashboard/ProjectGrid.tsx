@@ -14,6 +14,7 @@ export interface ProjectItem {
 
 export interface ProjectGridProps {
   projects: ProjectItem[];
+  isMounted?: boolean;
   onDeleteProject: (id: string) => void;
   onRenameProject?: (id: string, newTitle: string) => void;
   onNewProject: () => void;
@@ -21,6 +22,7 @@ export interface ProjectGridProps {
 
 export const ProjectGrid: React.FC<ProjectGridProps> = ({
   projects,
+  isMounted = true,
   onDeleteProject,
   onRenameProject,
   onNewProject,
@@ -47,10 +49,25 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           <Folder className="w-4 h-4 text-blue-600" />
           <h2 className="text-sm font-bold text-slate-800">Twoje tablice robocze</h2>
         </div>
-        <span className="text-xs text-slate-400 font-semibold">Łącznie: {projects.length}</span>
+        <span className="text-xs text-slate-400 font-semibold" suppressHydrationWarning>
+          {isMounted ? `Łącznie: ${projects.length}` : ''}
+        </span>
       </div>
 
-      {projects.length === 0 ? (
+      {!isMounted ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="bg-white rounded-xl border border-slate-200/60 p-3.5 space-y-3 animate-pulse"
+            >
+              <div className="w-full h-28 rounded-lg bg-slate-100" />
+              <div className="h-3 bg-slate-100 rounded w-3/4" />
+              <div className="h-2 bg-slate-100 rounded w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : projects.length === 0 ? (
         <div className="p-10 text-center bg-white rounded-xl border border-dashed border-slate-200 shadow-2xs">
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
             <Folder className="w-5 h-5" />

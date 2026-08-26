@@ -15,29 +15,11 @@ export default function DashboardPage() {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentUserId, setCurrentUserId] = useState<string>('guest-user');
+  const [isMounted, setIsMounted] = useState(false);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
 
   const supabase = createClient();
   const projectsRepo = useMemo(() => new ProjectsRepository(), []);
-
-  // Instant 0ms initial state read from localStorage
-  const [projects, setProjects] = useState<ProjectItem[]>(() => {
-    if (typeof window !== 'undefined') {
-      const records = projectsRepo.listLocalProjectsSync('guest-user');
-      return records.map((p) => ({
-        id: p.id,
-        title: p.title,
-        category: p.category,
-        thumbnailUrl: p.thumbnailUrl,
-        updatedAt: new Date(p.updatedAt).toLocaleDateString([], {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      }));
-    }
-    return [];
-  });
 
   const loadUserAndProjects = useCallback(async () => {
     // 1. Instant local read (0ms)
@@ -90,6 +72,7 @@ export default function DashboardPage() {
   }, [projectsRepo, supabase.auth, currentUserId]);
 
   useEffect(() => {
+    setIsMounted(true);
     loadUserAndProjects();
 
     // Refresh projects instantly when returning to the tab
@@ -166,6 +149,7 @@ export default function DashboardPage() {
         {/* Project Grid with Instant Renaming & Thumbnails */}
         <ProjectGrid
           projects={filteredProjects}
+          isMounted={isMounted}
           onDeleteProject={handleDeleteProject}
           onRenameProject={handleRenameProject}
           onNewProject={() => handleCreateNewProject()}
