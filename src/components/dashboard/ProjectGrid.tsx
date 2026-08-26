@@ -20,7 +20,7 @@ export interface ProjectGridProps {
   onNewProject: () => void;
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 12;
 
 export const ProjectGrid: React.FC<ProjectGridProps> = ({
   projects,
@@ -201,7 +201,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
             <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between">
               <span className="text-xs text-slate-500">
                 Strona <strong className="text-slate-800">{safePage}</strong> z{' '}
-                <strong className="text-slate-800">{totalPages}</strong> (8 tablic na stronę)
+                <strong className="text-slate-800">{totalPages}</strong> (12 tablic na stronę)
               </span>
 
               <div className="flex items-center gap-1.5">
